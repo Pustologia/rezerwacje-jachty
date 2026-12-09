@@ -99,11 +99,10 @@ export async function quoteFor(args: {
   db?: Tx | typeof prisma;
 }): Promise<Quote> {
   const db = args.db ?? prisma;
-  const [{ pricing }, table, type] = await Promise.all([
-    getSettings(),
-    getPriceTable(),
-    db.yachtType.findUniqueOrThrow({ where: { id: args.yachtTypeId } }),
-  ]);
+  // Wszystko przez ten sam `db`: w transakcji nie sięgamy po drugie połączenie z puli.
+  const { pricing } = await getSettings(undefined, db);
+  const table = await getPriceTable(undefined, db);
+  const type = await db.yachtType.findUniqueOrThrow({ where: { id: args.yachtTypeId } });
   const periods = table.get(args.yachtTypeId) ?? [];
   const cs = await customerSeasons(args.customerId, args.start, db);
   return computeQuote({

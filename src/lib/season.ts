@@ -1,12 +1,15 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
+
+type Db = Prisma.TransactionClient | typeof prisma;
 import { toISO, type ISODate } from "./domain/dates";
 import type { SeasonRules } from "./domain/rules";
 import type { PeriodPrice, PricingSettings } from "./domain/pricing";
 
 export const SALES_YEAR = Number(process.env.SALES_YEAR ?? 2027);
 
-export async function getSettings(year = SALES_YEAR) {
-  const s = await prisma.seasonSettings.findUnique({ where: { year } });
+export async function getSettings(year = SALES_YEAR, db: Db = prisma) {
+  const s = await db.seasonSettings.findUnique({ where: { year } });
   if (!s) throw new Error(`Brak ustawień sezonu ${year}. Uruchom: npm run db:seed`);
   const rules: SeasonRules = {
     weeklyStart: toISO(s.weeklyStart),
@@ -24,8 +27,8 @@ export async function getSettings(year = SALES_YEAR) {
 }
 
 /** Ceny wszystkich typów: mapa yachtTypeId → okresy z ceną. */
-export async function getPriceTable(year = SALES_YEAR): Promise<Map<string, PeriodPrice[]>> {
-  const rows = await prisma.typePrice.findMany({
+export async function getPriceTable(year = SALES_YEAR, db: Db = prisma): Promise<Map<string, PeriodPrice[]>> {
+  const rows = await db.typePrice.findMany({
     where: { period: { year } },
     include: { period: true },
     orderBy: { period: { startDate: "asc" } },
