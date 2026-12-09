@@ -1,0 +1,255 @@
+// Model danych systemu rezerwacji jachtów.
+// Kwoty pieniężne trzymamy w groszach (Int), daty czarteru jako DATE.
+// Rezerwacja zajmuje noce [startDate, endDate): dzień zwrotu jest wolny
+// dla kolejnego czarteru (zwrot 8–11, przekazanie 17–21).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER // właściciel: wszystko
+  STAFF // pracownik bazy: odbiory, zwroty, bez raportów
+}
+
+enum YachtCategory {
+  SAIL
+  MOTOR
+}
+
+enum SizeClass {
+  UP_TO_9M
+  OVER_9M
+}
+
+enum BookingKind {
+  BOOKING // rezerwacja klienta
+  BLOCK // blokada serwisowa / remont
+}
+
+enum BookingStatus {
+  OPTION // niepotwierdzona: termin trzymany do optionExpiresAt
+  CONFIRMED // potwierdzona: zaliczka wpłacona (lub ręcznie potwierdzona)
+  PAID // opłacona w całości
+  CANCELLED
+  EXPIRED // opcja wygasła bez wpłaty
+}
+
+enum AddonPricing {
+  PER_BOOKING
+  PER_NIGHT
+  ON_REQUEST // cena do ustalenia, zapisujemy tylko życzenie klienta
+}
+
+enum PaymentKind {
+  ADVANCE // zaliczka
+  BALANCE // dopłata
+  SECURITY // kaucja
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(OWNER)
+  createdAt    DateTime @default(now())
+}
+
+model YachtType {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  model           String // np. "Antila 27 VIP"
+  yearLabel       String // np. "2017–2019"
+  berths          String // np. "8+2"
+  maxPeople       Int
+  category        YachtCategory @default(SAIL)
+  sizeClass       SizeClass     @default(UP_TO_9M)
+  licenseRequired Boolean       @default(true)
+  depositAmount   Int // kaucja w groszach
+  description     String        @default("")
+  features        String[]
+  bookableOnline  Boolean       @default(true)
+  sortOrder       Int           @default(0)
+  yachts          Yacht[]
+  prices          TypePrice[]
+}
+
+model Yacht {
+  id          String     @id @default(cuid())
+  name        String
+  yachtTypeId String
+  yachtType   YachtType  @relation(fields: [yachtTypeId], references: [id])
+  active      Boolean    @default(true)
+  notes       String     @default("")
+  bookings    Booking[]
+  sortOrder   Int        @default(0)
+}
+
+/// Okres cennikowy, np. P6 26.06–14.08. Zakres nocy [startDate, endDate).
+model PricePeriod {
+  id        String      @id @default(cuid())
+  year      Int
+  code      String
+  name      String
+  startDate DateTime    @db.Date
+  endDate   DateTime    @db.Date
+  prices    TypePrice[]
+
+  @@unique([year, code])
+}
+
+model TypePrice {
+  yachtTypeId   String
+  periodId      String
+  pricePerNight Int // grosze
+  yachtType     YachtType   @relation(fields: [yachtTypeId], references: [id], onDelete: Cascade)
+  period        PricePeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+
+  @@id([yachtTypeId, periodId])
+}
+
+/// Ustawienia sezonu (jeden wiersz na rok).
+model SeasonSettings {
+  year                      Int      @id
+  weeklyStart               DateTime @db.Date // pierwsza sobota sezonu tygodniowego
+  weeklyEnd                 DateTime @db.Date // ostatnia sobota (dzień zwrotu)
+  changeoverWeekday         Int      @default(6) // 6 = sobota
+  minNightsOffSeason        Int      @default(3)
+  optionHoldHours           Int      @default(48)
+  shortStayMaxNights        Int      @default(4)
+  shortStaySurchargePercent Int      @default(20) // PLACEHOLDER: dziś 5–60% ustalane indywidualnie
+  advancePercent            Int      @default(30) // PLACEHOLDER: zaliczka
+  balanceDueDays            Int      @default(30) // PLACEHOLDER: dopłata X dni przed rejsem
+  maxDiscountPercent        Int      @default(10)
+  bookingOpen               Boolean  @default(true)
+}
+
+model Customer {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  firstName        String
+  lastName         String
+  phone            String
+  licenseNumber    String    @default("")
+  address          String    @default("")
+  notes            String    @default("")
+  marketingConsent Boolean   @default(false)
+  isSchoolStudent  Boolean   @default(false) // kursant szkoły: limit rabatu 15%
+  previousSeasons  Int       @default(0) // sezony sprzed systemu (do rabatu stałego klienta)
+  createdAt        DateTime  @default(now())
+  bookings         Booking[]
+}
+
+model Booking {
+  id              String         @id @default(cuid())
+  number          String         @unique
+  kind            BookingKind    @default(BOOKING)
+  status          BookingStatus  @default(OPTION)
+  yachtId         String
+  yacht           Yacht          @relation(fields: [yachtId], references: [id])
+  customerId      String?
+  customer        Customer?      @relation(fields: [customerId], references: [id])
+  startDate       DateTime       @db.Date
+  endDate         DateTime       @db.Date
+  people          Int            @default(0)
+  totalPrice      Int            @default(0) // grosze, z dodatkami i rabatami
+  priceBreakdown  Json?
+  optionExpiresAt DateTime?
+  accessToken     String         @unique
+  source          String         @default("online") // online / telefon / panel
+  notes           String         @default("")
+  crew            Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  addons          BookingAddon[]
+  payments        Payment[]
+  events          BookingEvent[]
+  emails          EmailLog[]
+
+  @@index([yachtId, startDate])
+  @@index([status])
+}
+
+model Addon {
+  id        String         @id @default(cuid())
+  code      String         @unique
+  name      String
+  pricing   AddonPricing
+  price     Int? // grosze; null przy ON_REQUEST
+  mandatory Boolean        @default(false)
+  active    Boolean        @default(true)
+  sortOrder Int            @default(0)
+  bookings  BookingAddon[]
+}
+
+model BookingAddon {
+  bookingId String
+  addonId   String
+  quantity  Int     @default(1)
+  total     Int // grosze (0 przy ON_REQUEST)
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  addon     Addon   @relation(fields: [addonId], references: [id])
+
+  @@id([bookingId, addonId])
+}
+
+model Payment {
+  id         String        @id @default(cuid())
+  bookingId  String
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind       PaymentKind
+  amount     Int
+  status     PaymentStatus @default(PENDING)
+  provider   String        @default("manual")
+  externalId String?
+  createdAt  DateTime      @default(now())
+  paidAt     DateTime?
+}
+
+/// Historia zmian rezerwacji (kto, co, kiedy).
+model BookingEvent {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  at        DateTime @default(now())
+  actor     String
+  type      String
+  message   String
+}
+
+/// Każdy wysłany (lub zalogowany w trybie demo) e-mail.
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  html      String
+  template  String
+  status    String   @default("logged") // sent / logged / failed
+  error     String?
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
+
+/// Co klienci wyszukują (do dashboardu popytu).
+model SearchLog {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  people    Int?
+  results   Int
+}
