@@ -12,9 +12,9 @@ import { pln } from "@/lib/domain/pricing";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Rezerwacja" };
 
-export default async function BookingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ od?: string; do?: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ od?: string; do?: string; osoby?: string }> }) {
   const { slug } = await params;
-  const { od = "", do: end = "" } = await searchParams;
+  const { od = "", do: end = "", osoby } = await searchParams;
   const type = await prisma.yachtType.findUnique({ where: { slug } });
   if (!type || !type.bookableOnline) notFound();
   const { rules, pricing } = await getSettings();
@@ -40,13 +40,22 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <div>
         <p className="text-sm text-muted"><Link href={`/jachty/${slug}`} className="underline">← {type.model}</Link></p>
         <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Rezerwacja: {type.model}</h1>
-        <p className="mt-1 text-muted">{formatPL(od)} (od 17:00) – {formatPL(end)} (do 11:00) · {quote.nights} dób</p>
+        <p className="mt-1 text-muted">{formatPL(od)} (od 17:00) – {formatPL(end)} (do 11:00) · {quote.nights} dób · do {type.maxPeople} osób</p>
+        <details className="card mt-4 p-4 lg:hidden">
+          <summary className="flex cursor-pointer list-none justify-between font-semibold"><span>Co obejmuje cena</span><span className="text-lake">{pln(quote.total)}</span></summary>
+          <ul className="mt-3 grid gap-2 text-sm">
+            {quote.lines.map((l, i) => (
+              <li key={i} className="flex justify-between gap-3"><span className="text-muted">{l.label}</span><span className="whitespace-nowrap">{l.kind === "info" ? "—" : pln(l.amount)}</span></li>
+            ))}
+          </ul>
+          <p className="mt-3 border-t border-line pt-3 text-sm">Kaucja zwrotna przy odbiorze: <b>{pln(type.depositAmount)}</b></p>
+        </details>
         <div className="mt-6">
           <BookingForm yachtTypeId={type.id} start={od} end={end} maxPeople={type.maxPeople} base={quote.total} addons={addonViews}
-            advancePercent={pricing.advancePercent} licenseRequired={type.licenseRequired} />
+            advancePercent={pricing.advancePercent} defaultPeople={Number(osoby) || undefined} licenseRequired={type.licenseRequired} />
         </div>
       </div>
-      <aside className="card h-fit p-4 lg:sticky lg:top-20">
+      <aside className="card hidden h-fit p-4 lg:sticky lg:top-20 lg:block">
         <h2 className="font-bold">Podsumowanie ceny</h2>
         <ul className="mt-3 grid gap-2 text-sm">
           {quote.lines.map((l, i) => (

@@ -31,6 +31,22 @@ export function SearchForm({ rules, today, initial }: { rules: SeasonRules; toda
 
   return (
     <form onSubmit={submit} className="card p-4 shadow-lg sm:p-5" id="szukaj">
+      <fieldset className="mb-4">
+        <legend className="label">Ile osób płynie?</legend>
+        <div className="grid grid-cols-5 gap-1.5">
+          {["2", "4", "6", "8", "10"].map((n) => (
+            <button key={n} type="button" aria-pressed={osoby === n} onClick={() => setOsoby(osoby === n ? "" : n)}
+              className={`min-h-11 rounded-lg border text-base font-semibold ${osoby === n ? "border-lake bg-lake text-white" : "border-line bg-white text-navy"}`}>
+              {n === "10" ? "10" : n}
+            </button>
+          ))}
+        </div>
+        <select aria-label="Dokładna liczba osób" className="field mt-1.5 text-sm" value={osoby} onChange={(e) => setOsoby(e.target.value)}>
+          <option value="">dowolna liczba osób</option>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n} {n === 1 ? "osoba" : n < 5 ? "osoby" : "osób"}</option>)}
+        </select>
+      </fieldset>
+
       <div role="tablist" className="mb-4 grid grid-cols-2 rounded-lg bg-sand p-1 text-sm font-semibold">
         <button type="button" role="tab" aria-selected={mode === "week"} onClick={() => setMode("week")}
           className={`min-h-10 rounded-md ${mode === "week" ? "bg-white text-navy shadow" : "text-muted"}`}>
@@ -80,15 +96,6 @@ export function SearchForm({ rules, today, initial }: { rules: SeasonRules; toda
         </div>
       )}
 
-      <div className="mt-3">
-        <label className="label" htmlFor="osoby">Liczba osób</label>
-        <select id="osoby" className="field" value={osoby} onChange={(e) => setOsoby(e.target.value)}>
-          <option value="">dowolna</option>
-          {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-            <option key={n} value={n}>{n} os.</option>
-          ))}
-        </select>
-      </div>
       {error && <p role="alert" className="mt-3 rounded-lg bg-option-50 p-3 text-sm text-option">{error}</p>}
       <button className="btn-primary mt-4 w-full">Pokaż wolne jachty</button>
     </form>

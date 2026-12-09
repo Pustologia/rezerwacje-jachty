@@ -13,8 +13,8 @@ export interface UnitBusy {
 const WD = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
 /** Kalendarz dostępności typu jachtu: noc jest wolna, gdy przynajmniej jeden egzemplarz jest wolny. */
-export function AvailabilityCalendar({ slug, units, periods, rules, today, months, initialIndex = 0 }: {
-  slug: string; units: UnitBusy[]; periods: PeriodPrice[]; rules: SeasonRules; today: ISODate; months: { y: number; m: number }[]; initialIndex?: number;
+export function AvailabilityCalendar({ slug, units, periods, rules, today, months, initialIndex = 0, people }: {
+  slug: string; people?: number; units: UnitBusy[]; periods: PeriodPrice[]; rules: SeasonRules; today: ISODate; months: { y: number; m: number }[]; initialIndex?: number;
 }) {
   const [start, setStart] = useState<ISODate | null>(null);
   const [end, setEnd] = useState<ISODate | null>(null);
@@ -101,7 +101,7 @@ export function AvailabilityCalendar({ slug, units, periods, rules, today, month
             ) : (
               <>
                 <p className="mt-1 font-display text-xl font-bold">{Math.round(total / 100).toLocaleString("pl-PL")} zł <span className="text-sm font-normal text-muted">za czarter, bez dodatków</span></p>
-                <Link href={`/rezerwacja/${slug}?od=${start}&do=${end}`} className="btn-primary mt-3 w-full">Rezerwuj ten termin</Link>
+                <Link href={`/rezerwacja/${slug}?od=${start}&do=${end}${people ? `&osoby=${people}` : ""}`} className="btn-primary mt-3 w-full">Rezerwuj ten termin</Link>
               </>
             )}
           </>

@@ -39,6 +39,24 @@ export default async function Home() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-4 pt-10">
+        <h2 className="text-2xl font-bold">Jacht na ile osób?</h2>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { n: 4, t: "Para lub mała rodzina", d: "jachty 5–6 koi" },
+            { n: 6, t: "Rodzina, paczka znajomych", d: "jachty 6+2 koi" },
+            { n: 8, t: "Większa grupa", d: "jachty 6+2 i 8+2 koi" },
+            { n: 10, t: "Duża załoga", d: "jachty 8+2 koi" },
+          ].map((x) => (
+            <Link key={x.n} href={`/jachty?osoby=${x.n}`} className="card p-4 transition hover:border-lake hover:shadow-md">
+              <span className="font-display text-3xl font-bold text-lake">{x.n}+</span>
+              <span className="block font-semibold">{x.t}</span>
+              <span className="block text-sm text-muted">{x.d}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-12">
         <div className="mb-6 flex items-end justify-between">
           <h2 className="text-2xl font-bold">Najczęściej wybierane</h2>
@@ -46,7 +64,7 @@ export default async function Home() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {featured.map((t) => (
-            <YachtCard key={t.id} type={t} href={`/jachty/${t.slug}`} priceLabel={fromPrice(Math.min(...t.prices.map((p) => p.pricePerNight)))} />
+            <YachtCard key={t.id} type={t} href={`/jachty/${t.slug}`} priceLabel={fromPrice(Math.min(...t.prices.map((p) => p.pricePerNight)))} priceNote="za dobę" />
           ))}
         </div>
       </section>

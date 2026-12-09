@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AvailabilityCalendar } from "@/components/AvailabilityCalendar";
-import { YachtSilhouette } from "@/components/YachtCard";
+import { Capacity, YachtSilhouette } from "@/components/YachtCard";
 import { prisma } from "@/lib/db";
 import { ACTIVE, expireOptions } from "@/lib/bookings";
 import { getPriceTable, getSettings, SALES_YEAR, dbDate } from "@/lib/season";
@@ -15,8 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: t ? `${t.model} (${t.yearLabel})` : "Jacht" };
 }
 
-export default async function YachtPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function YachtPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ osoby?: string }> }) {
   const { slug } = await params;
+  const people = Number((await searchParams).osoby) || undefined;
   const type = await prisma.yachtType.findUnique({ where: { slug }, include: { yachts: { where: { active: true } } } });
   if (!type || !type.bookableOnline) notFound();
   await expireOptions();
@@ -41,8 +42,14 @@ export default async function YachtPage({ params }: { params: Promise<{ slug: st
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_400px]">
       <div className="min-w-0">
         <YachtSilhouette className="aspect-[16/9] w-full rounded-xl" />
-        <h1 className="mt-6 text-3xl font-bold">{type.model}</h1>
-        <p className="mt-1 text-muted">rocznik {type.yearLabel} · {type.berths} koi · do {type.maxPeople} osób · {type.category === "MOTOR" ? "motorowy" : "żaglowy"}</p>
+        <h1 className="mt-6 text-3xl font-bold">{type.model} <span className="font-normal text-muted">· {type.yearLabel}</span></h1>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Capacity type={type} size="lg" />
+          <span className="text-muted">{type.category === "MOTOR" ? "jacht motorowy" : "jacht żaglowy"}</span>
+        </div>
+        {people && people > type.maxPeople && (
+          <p className="mt-3 rounded-lg bg-option-50 p-3 text-sm text-option">Ten jacht mieści maksymalnie {type.maxPeople} osób, a szukasz dla {people}.</p>
+        )}
         <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             ["Kaucja", pln(type.depositAmount)],
@@ -72,7 +79,7 @@ export default async function YachtPage({ params }: { params: Promise<{ slug: st
       </div>
       <aside className="lg:sticky lg:top-20 lg:self-start">
         <h2 className="mb-3 text-xl font-bold">Wolne terminy</h2>
-        <AvailabilityCalendar slug={slug} units={units} periods={periods} rules={rules} today={today} months={months} initialIndex={initial} />
+        <AvailabilityCalendar slug={slug} people={people} units={units} periods={periods} rules={rules} today={today} months={months} initialIndex={initial} />
       </aside>
     </div>
   );

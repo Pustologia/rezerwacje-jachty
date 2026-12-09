@@ -8,6 +8,7 @@ export function SiteHeader() {
           Czartery <span className="text-[#7fc4ca]">Szatanek</span>
         </Link>
         <nav className="flex items-center gap-4 text-sm">
+          <a href="tel:[TELEFON]" className="hidden hover:underline sm:inline">[TELEFON]</a>
           <Link href="/jachty" className="hover:underline">Flota</Link>
           <Link href="/#szukaj" className="rounded-lg bg-lake px-3 py-2 font-semibold">Rezerwuj</Link>
         </nav>

@@ -7,7 +7,7 @@ import { pln } from "@/lib/domain/pricing";
 interface AddonView { id: string; name: string; pricing: string; price: number | null; mandatory: boolean; total: number }
 
 export function BookingForm(props: {
-  yachtTypeId: string; start: string; end: string; maxPeople: number; base: number; addons: AddonView[]; advancePercent: number; licenseRequired: boolean;
+  yachtTypeId: string; start: string; end: string; maxPeople: number; base: number; addons: AddonView[]; advancePercent: number; licenseRequired: boolean; defaultPeople?: number;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(submitBooking, {});
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -41,7 +41,7 @@ export function BookingForm(props: {
         <div><label className="label" htmlFor="email">E-mail</label><input id="email" name="email" type="email" className="field" autoComplete="email" required />{err("email")}</div>
         <div><label className="label" htmlFor="phone">Telefon</label><input id="phone" name="phone" type="tel" className="field" autoComplete="tel" required />{err("phone")}</div>
         <div><label className="label" htmlFor="people">Liczba osób</label>
-          <select id="people" name="people" className="field" defaultValue={Math.min(4, props.maxPeople)}>
+          <select id="people" name="people" className="field" defaultValue={Math.min(props.defaultPeople ?? 4, props.maxPeople)}>
             {Array.from({ length: props.maxPeople }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
