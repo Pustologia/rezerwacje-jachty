@@ -6,6 +6,7 @@
  */
 import type { PaymentKind } from "@prisma/client";
 import { prisma } from "./db";
+import { lockBookings } from "./bookings";
 
 export interface PaymentProvider {
   id: string;
@@ -32,6 +33,7 @@ export function activeProvider(): PaymentProvider {
 /** Zaksięgowanie wpłaty: zaliczka → rezerwacja potwierdzona, całość → opłacona. */
 export async function markPaymentPaid(bookingId: string, kind: PaymentKind, amount: number, actor: string, provider = "manual") {
   return prisma.$transaction(async (tx) => {
+    await lockBookings(tx);
     const b = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { payments: true } });
     await tx.payment.create({ data: { bookingId, kind, amount, status: "PAID", provider, paidAt: new Date() } });
     const paid = b.payments.filter((p) => p.status === "PAID" && p.kind !== "SECURITY").reduce((s, p) => s + p.amount, 0) + (kind === "SECURITY" ? 0 : amount);

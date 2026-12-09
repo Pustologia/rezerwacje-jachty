@@ -25,9 +25,9 @@ describe.skipIf(!url)("rezerwacje na bazie", async () => {
     await prisma.customer.deleteMany({ where: { email: { startsWith: "test" } } });
   });
 
-  it("dwie równoczesne rezerwacje ostatniego jachtu: jedna przechodzi, druga dostaje komunikat", async () => {
+  it("10 równoczesnych rezerwacji ostatniego jachtu: jedna przechodzi, druga dostaje komunikat", async () => {
     const r = await Promise.allSettled(
-      [1, 2, 3].map((n) => createBooking({ yachtTypeId: single, start: "2027-07-03", end: "2027-07-10", people: 4, customer: customer(n), actor: "test" })),
+      Array.from({ length: 10 }, (_, i) => i + 1).map((n) => createBooking({ yachtTypeId: single, start: "2027-07-03", end: "2027-07-10", people: 4, customer: customer(n), actor: "test" })),
     );
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     for (const x of r.filter((x) => x.status === "rejected")) expect((x as PromiseRejectedResult).reason).toBeInstanceOf(BookingError);

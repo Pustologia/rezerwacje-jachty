@@ -21,8 +21,23 @@ function isOverlapError(e: unknown): boolean {
   return msg.includes("Booking_no_overlap") || msg.includes("23P01");
 }
 
+function isRetryable(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return msg.includes("deadlock detected") || msg.includes("40P01") || msg.includes("40001");
+}
+
+/**
+ * Zapisy zmieniające zajętość jachtów wykonujemy po kolei (blokada doradcza na czas transakcji).
+ * Przy ruchu jednej firmy czarterowej to nic nie kosztuje, a usuwa zakleszczenia
+ * przy równoczesnych rezerwacjach tego samego terminu. EXCLUDE w bazie zostaje ostatnią linią obrony.
+ */
+export async function lockBookings(tx: Tx) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(4207001)`;
+}
+
 /** Opcje bez wpłaty po terminie wracają do puli. */
 export async function expireOptions(now = new Date(), db: Tx | typeof prisma = prisma) {
+  // Najpierw tani odczyt bez blokad – zwykle nie ma nic do wygaszenia.
   const expired = await db.booking.findMany({
     where: { status: "OPTION", optionExpiresAt: { lt: now } },
     select: { id: true },
@@ -186,6 +201,7 @@ export async function createBooking(input: {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await prisma.$transaction(async (tx) => {
+        await lockBookings(tx);
         let yachtId = input.yachtId;
         let yachtTypeId = input.yachtTypeId;
         if (yachtId) {
@@ -260,7 +276,7 @@ export async function createBooking(input: {
         return booking;
       });
     } catch (e) {
-      if (isOverlapError(e) && !input.yachtId) continue; // ktoś nas wyprzedził – spróbuj innego egzemplarza
+      if ((isOverlapError(e) && !input.yachtId) || isRetryable(e)) continue; // ktoś nas wyprzedził – spróbuj ponownie
       if (isOverlapError(e)) throw new BookingError("TAKEN", "Jacht został właśnie zarezerwowany przez kogoś innego.");
       throw e;
     }
@@ -285,6 +301,7 @@ export async function updateBooking(
 ) {
   try {
     return await prisma.$transaction(async (tx) => {
+      await lockBookings(tx);
       const b = await tx.booking.findUniqueOrThrow({ where: { id }, include: { yacht: true, addons: true } });
       const start = change.start ?? toISO(b.startDate);
       const end = change.end ?? toISO(b.endDate);
