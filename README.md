@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rezerwacje jachtów – MVP
 
-## Getting Started
+System rezerwacji jachtów dla czarterów z Portu Bocianie Gniazdo (Ryn): strona dla klienta (mobile-first) i panel armatora działający na telefonie jako aplikacja (PWA).
 
-First, run the development server:
+## Co jest w MVP
+
+**Klient**
+- Wyszukiwarka: tydzień w sezonie (sobota–sobota) albo dowolne dni poza sezonem, liczba osób.
+- Flota z filtrami, karta jachtu z cennikiem i kalendarzem wolnych terminów (cena przy każdym dniu).
+- Formularz rezerwacji: dodatki, dane, akceptacja warunków, pełna cena przed rezerwacją.
+- Rezerwacja trzyma termin jako **opcję 48 h**; potem automatycznie wraca do puli.
+- Strona „Moja rezerwacja” (link z maila, bez hasła): status, płatności, umowa PDF.
+
+**Panel armatora** (`/admin`, instalowany na telefonie: „Dodaj do ekranu głównego”)
+- Plan dnia: odbiory, zwroty, opcje czekające na wpłatę.
+- Kalendarz floty ze statusami: niepotwierdzona / potwierdzona / opłacona / blokada serwisowa.
+- Rezerwacja: zmiana statusu, jachtu i terminu (system nie pozwoli na kolizję), przeliczenie ceny, przedłużenie opcji, mail do klienta o zmianie, historia zmian, księgowanie wpłat.
+- Ręczne rezerwacje (np. telefoniczne) i blokady serwisowe.
+- Karta klienta: historia rejsów, liczba sezonów (rabat stałego klienta liczy się sam), notatki, patent, zgody.
+- Raporty: przychód, obłożenie sezonu per typ, średnia długość rejsu, co klienci wyszukują (także terminy bez wyników).
+- Poczta: podgląd wszystkich wysłanych maili.
+- Role: właściciel (wszystko) i pracownik bazy (bez raportów).
+
+**Fundamenty**
+- Ochrona przed podwójną rezerwacją w bazie: ograniczenie `EXCLUDE` w PostgreSQL na (jacht, zakres nocy); dzień zwrotu jest wolny dla kolejnego czarteru.
+- Reguły terminów i ceny liczone po stronie serwera (klient nie może ich obejść).
+- Cennik: 10 okresów, cena za każdą noc wg okresu, dopłata za krótki czarter, rabaty sumowane z limitem (10%, kursanci 15%, długie weekendy 5%).
+- Płatności: warstwa `PaymentProvider` gotowa pod Przelewy24 / PayU / Stripe; dziś przelew tradycyjny + księgowanie w panelu.
+- Maile przez dowolny SMTP (np. Brevo); bez SMTP trafiają tylko do zakładki „Poczta”.
+
+## Placeholdery i założenia do potwierdzenia
+
+| Co | Stan |
+|---|---|
+| Zaliczka | 30% (ustawienie `advancePercent`) – placeholder |
+| Termin dopłaty, zasady rezygnacji, treść umowy i OWU | `[PLACEHOLDER]` w umowie PDF i mailach |
+| Dopłata za czarter do 4 dób | 20% – placeholder (dziś 5–60% ustalane indywidualnie) |
+| Okresy cenowe 2027 | z cennika 2026, granice w sezonie przesunięte na soboty 2027 (19.06, 26.06, 14.08, 28.08) |
+| Liczba egzemplarzy | 1 na wariant (2 dla Antila 27 VIP 2017–2019 i Antila 24.4 VIP 2022–2024) |
+| Kaucja | 1000 zł; 1500 zł dla Antila 26.2 i większych |
+| Sprzątanie > 9 m | Antila 30 i 33 |
+| Galia 175 | bez patentu; skuter Sea Doo poza rezerwacją online (cena za godzinę) |
+| Ceny dodatków spoza cennika (pościel, ponton, SUP, skiper) | „do ustalenia” |
+| Dane firmy (nazwa, NIP, konto, telefon) | zmienne `COMPANY_*` |
+
+## Uruchomienie lokalne
+
+Wymagania: Node 22, PostgreSQL 16.
 
 ```bash
+cp .env.example .env          # ustaw DATABASE_URL i SESSION_SECRET
+npm install
+npx prisma migrate deploy
+npm run db:seed                # flota, cennik 2027, dodatki, konto admina
+npm run db:demo                # (opcjonalnie) przykładowe rezerwacje do pokazania
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Panel: http://localhost:3000/admin, login `admin@example.com` / `zmien-to-haslo` (zmień przez `SEED_ADMIN_EMAIL` i `SEED_ADMIN_PASSWORD` przed seedem na produkcji).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Testy: `npm test` (logika), a z bazą testową: `TEST_DATABASE_URL=postgresql://.../jachty_test npm test`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Podgląd w internecie (Vercel + Neon, za darmo)
 
-## Learn More
+1. vercel.com → zaloguj się przez GitHub → Add New → Project → wybierz `rezerwacje-jachty` (gałąź do podglądu ustawisz w Settings → Git).
+2. Przed „Deploy” dodaj zmienne: `SESSION_SECRET` (min. 32 losowe znaki), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `DEMO_DATA=1` (przykładowe rezerwacje).
+3. Po pierwszym wdrożeniu: zakładka Storage → Create Database → Neon (Postgres) → Connect (ustawia `DATABASE_URL`) → Deployments → Redeploy.
 
-To learn more about Next.js, take a look at the following resources:
+Build sam uruchamia migracje, dane startowe i (z `DEMO_DATA=1`) dane demo – skrypt `scripts/prepare-db.mjs`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Zadania cykliczne
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`GET /api/cron/codziennie` z nagłówkiem `Authorization: Bearer $CRON_SECRET`:
+- co godzinę: wygasza opcje bez wpłaty,
+- rano z `?podsumowanie=1`: mail do biura z planem dnia.
 
-## Deploy on Vercel
+## Zmienne środowiskowe
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Zobacz `.env.example`. Dodatkowo: `SMTP_URL`, `MAIL_FROM`, `ADMIN_NOTIFY_EMAIL`, `APP_URL`, `COMPANY_NAME`, `COMPANY_LEGAL`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK`, `PAYMENT_PROVIDER`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Technologia
+
+Next.js 16 (App Router, Server Actions), React 19, Tailwind 4, Prisma 6 + PostgreSQL, pdfkit (umowa), nodemailer, Vitest.

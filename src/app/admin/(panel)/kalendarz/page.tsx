@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { ACTIVE, expireOptions } from "@/lib/bookings";
+import { addDays, diffDays, isISODate, toISO, todayISO, weekday, weekdayShort, type ISODate } from "@/lib/domain/dates";
+import { dbDate, getSettings } from "@/lib/season";
+import { isSeasonNight } from "@/lib/domain/rules";
+
+export const metadata: Metadata = { title: "Kalendarz floty" };
+
+const COLOR = {
+  OPTION: "bg-option-50 text-option border border-dashed border-option",
+  CONFIRMED: "bg-lake text-white",
+  PAID: "bg-navy text-white",
+  BLOCK: "stripes text-gray-800",
+} as const;
+
+export default async function FleetCalendar({ searchParams }: { searchParams: Promise<{ od?: string; dni?: string; typ?: string }> }) {
+  const sp = await searchParams;
+  await expireOptions();
+  const today = todayISO();
+  let start: ISODate = sp.od && isISODate(sp.od) ? sp.od : today;
+  if (!sp.od) start = addDays(start, -((weekday(start) + 1) % 7)); // od ostatniej soboty
+  const days = Math.min(Math.max(Number(sp.dni) || 14, 7), 42);
+  const end = addDays(start, days);
+  const dates = Array.from({ length: days }, (_, i) => addDays(start, i));
+  const { rules } = await getSettings();
+
+  const yachts = await prisma.yacht.findMany({
+    where: { active: true, ...(sp.typ ? { yachtTypeId: sp.typ } : {}) },
+    orderBy: { sortOrder: "asc" },
+    include: {
+      yachtType: { include: { _count: { select: { yachts: true } } } },
+      bookings: {
+        where: { status: { in: ACTIVE }, startDate: { lt: dbDate(end) }, endDate: { gt: dbDate(start) } },
+        include: { customer: true },
+        orderBy: { startDate: "asc" },
+      },
+    },
+  });
+  const nav = (d: number) => `/admin/kalendarz?od=${addDays(start, d)}&dni=${days}`;
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Kalendarz floty</h1>
+        <div className="flex items-center gap-1">
+          <Link href={nav(-7)} className="btn-ghost px-3" aria-label="Tydzień wcześniej">‹</Link>
+          <Link href="/admin/kalendarz" className="btn-ghost">Dziś</Link>
+          <Link href={nav(7)} className="btn-ghost px-3" aria-label="Tydzień później">›</Link>
+          <Link href={`/admin/kalendarz?od=${start}&dni=${days === 14 ? 28 : 14}`} className="btn-ghost">{days === 14 ? "4 tyg." : "2 tyg."}</Link>
+          <Link href={`/admin/kalendarz?od=${rules.weeklyStart}&dni=28`} className="btn-ghost">Sezon</Link>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3 text-xs text-muted">
+        <span><i className="mr-1 inline-block size-3 rounded border border-dashed border-option bg-option-50 align-middle" />niepotwierdzona</span>
+        <span><i className="mr-1 inline-block size-3 rounded bg-lake align-middle" />potwierdzona</span>
+        <span><i className="mr-1 inline-block size-3 rounded bg-navy align-middle" />opłacona</span>
+        <span><i className="stripes mr-1 inline-block size-3 rounded align-middle" />blokada</span>
+        <span>puste pole = wolne, dotknij, aby dodać</span>
+      </div>
+      <div className="card overflow-x-auto">
+        <table className="border-separate border-spacing-0 text-xs">
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 w-28 min-w-28 bg-white px-2 py-2 text-left sm:w-44 sm:min-w-44">Jacht</th>
+              {dates.map((d) => (
+                <th key={d} className={`min-w-10 px-0.5 py-1 text-center font-normal ${d === today ? "bg-lake-50 font-bold text-lake" : isSeasonNight(d, rules) ? "bg-sand" : ""} ${weekday(d) === 6 ? "border-l-2 border-lake/40" : ""}`}>
+                  <div>{weekdayShort(d)}</div>
+                  <div className="text-sm">{Number(d.slice(8))}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {yachts.map((y) => {
+              const cells: React.ReactNode[] = [];
+              let cursor = start;
+              for (const b of y.bookings) {
+                const bs = toISO(b.startDate) < start ? start : toISO(b.startDate);
+                const be = toISO(b.endDate) > end ? end : toISO(b.endDate);
+                for (; cursor < bs; cursor = addDays(cursor, 1)) cells.push(<FreeCell key={cursor} yachtId={y.id} d={cursor} />);
+                const span = diffDays(bs, be);
+                if (span <= 0) continue;
+                const color = b.kind === "BLOCK" ? COLOR.BLOCK : COLOR[b.status as keyof typeof COLOR];
+                cells.push(
+                  <td key={b.id} colSpan={span} className="border-b border-line p-0.5">
+                    <Link href={`/admin/rezerwacje/${b.id}`} className={`flex h-10 items-center overflow-hidden rounded-md px-2 font-semibold whitespace-nowrap ${color}`}>
+                      {b.kind === "BLOCK" ? "blokada" : b.customer ? `${b.customer.lastName}` : b.number}
+                    </Link>
+                  </td>,
+                );
+                cursor = be;
+              }
+              for (; cursor < end; cursor = addDays(cursor, 1)) cells.push(<FreeCell key={cursor} yachtId={y.id} d={cursor} />);
+              return (
+                <tr key={y.id}>
+                  <th scope="row" className="sticky left-0 z-10 w-28 max-w-28 border-b border-line bg-white px-2 text-left font-semibold sm:w-44 sm:max-w-44">
+                    <span className="block truncate">{y.yachtType.model}</span>
+                    <span className="block truncate text-[10px] font-normal text-muted">{y.yachtType.yearLabel}{y.yachtType._count.yachts > 1 ? ` · ${y.name.split("#")[1] ? "#" + y.name.split("#")[1] : ""}` : ""}</span>
+                  </th>
+                  {cells}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function FreeCell({ yachtId, d }: { yachtId: string; d: ISODate }) {
+  return (
+    <td className="border-b border-line p-0.5">
+      <Link href={`/admin/rezerwacje/nowa?jacht=${yachtId}&od=${d}`} aria-label={`Dodaj od ${d}`} className="block h-10 rounded-md hover:bg-lake-50" />
+    </td>
+  );
+}
