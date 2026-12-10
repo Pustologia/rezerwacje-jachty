@@ -4,8 +4,8 @@ import { execSync } from "node:child_process";
 
 if (process.env.VERCEL !== "1") process.exit(0);
 if (!process.env.DATABASE_URL) {
-  console.error("Brak DATABASE_URL: podłącz bazę Neon w zakładce Storage projektu na Vercel.");
-  process.exit(1);
+  console.warn("UWAGA: brak DATABASE_URL – podłącz bazę Neon (Storage) i zrób Redeploy. Strona do tego czasu nie zadziała.");
+  process.exit(0);
 }
 const run = (cmd) => execSync(cmd, { stdio: "inherit" });
 run("npx prisma migrate deploy");
