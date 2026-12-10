@@ -134,6 +134,9 @@ async function main() {
   }
 
   const email = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
+  if (process.env.VERCEL === "1" && !process.env.SEED_ADMIN_PASSWORD) {
+    throw new Error("Ustaw SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD w ustawieniach projektu na Vercel (domyślne hasło nie może trafić do internetu).");
+  }
   const password = process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo";
   await prisma.adminUser.upsert({
     where: { email },
