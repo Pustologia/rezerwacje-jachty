@@ -17,7 +17,9 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   // pokazujemy wprost, zamiast cichego błędu serwera.
   const env = process.env.VERCEL_ENV === "preview" ? "Preview" : process.env.VERCEL_ENV === "production" ? "Production" : "Production i Preview";
   if (!process.env.DATABASE_URL) return { error: `Brak bazy danych (DATABASE_URL) dla środowiska ${env}. W Vercel: Settings → Environment Variables → zaznacz ${env} przy DATABASE_URL i zrób Redeploy.` };
-  if ((process.env.SESSION_SECRET ?? "").length < 32) return { error: `Brak SESSION_SECRET (min. 32 znaki) dla środowiska ${env}. W Vercel: Settings → Environment Variables → zaznacz ${env} przy SESSION_SECRET i zrób Redeploy.` };
+  const secretLen = (process.env.SESSION_SECRET ?? "").length;
+  if (!secretLen) return { error: `Brak zmiennej SESSION_SECRET dla środowiska ${env}. W Vercel: Settings → Environment Variables → zaznacz ${env} przy SESSION_SECRET i zrób Redeploy.` };
+  if (secretLen < 32) return { error: `SESSION_SECRET dla środowiska ${env} ma ${secretLen} znaków, a musi mieć co najmniej 32. W Vercel wpisz dłuższą wartość (np. 40 losowych liter i cyfr) i zrób Redeploy.` };
   let ok: boolean;
   try {
     if ((await prisma.adminUser.count()) === 0) {
