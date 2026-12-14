@@ -83,7 +83,7 @@ async function main() {
         create: { yachtTypeId: type.id, periodId: p.id, pricePerNight: t.prices[i] * 100 },
       });
     }
-    // Egzemplarze: dokładnie t.units aktywnych. Nazwy nadane w panelu (bez „#”/„nr”) zostają.
+    // Egzemplarze: dokładnie t.units aktywnych. Nazwy nadane ręcznie (inne niż automatyczne) zostają.
     const units = await prisma.yacht.findMany({ where: { yachtTypeId: type.id }, orderBy: [{ active: "desc" }, { sortOrder: "asc" }] });
     for (let i = 0; i < Math.max(units.length, t.units); i++) {
       const u = units[i];
@@ -93,7 +93,7 @@ async function main() {
         await prisma.yacht.create({ data: { yachtTypeId: type.id, name: unitName(t, i), sortOrder } });
         continue;
       }
-      const autoName = /#\d+$| nr \d+$/.test(u.name);
+      const autoName = /#\d+$| nr \d+$| [A-Z]$/.test(u.name);
       await prisma.yacht.update({ where: { id: u.id }, data: { active, sortOrder, ...(autoName ? { name: unitName(t, i) } : {}) } });
       if (u.active && !active) console.warn(`Wyłączono nadmiarowy egzemplarz ${u.name}`);
     }

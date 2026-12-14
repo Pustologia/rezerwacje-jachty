@@ -37,8 +37,7 @@ System rezerwacji jachtów dla czarterów z Portu Bocianie Gniazdo (Ryn): strona
 | Dopłata za czarter do 4 dób | 20% – placeholder (dziś 5–60% ustalane indywidualnie) |
 | Okresy cenowe 2027 | z cennika 2026, granice w sezonie przesunięte na soboty 2027 (19.06, 26.06, 14.08, 28.08) |
 | Oferta online | 3 typy (`prisma/fleet.ts`): Antila 24.4 VIP 2017–2019 (8 szt.), Antila 27 VIP 2013–2015 (10 szt.), Antila 30 VIP 2020–2021 (4 szt.); pozostałe typy seed ukrywa |
-| Rocznik i cena egzemplarzy | wszystkie egzemplarze typu liczone wg rocznika z opisu – do potwierdzenia |
-| Nazwy egzemplarzy | „Antila 27 nr 1…10” – do podmiany na prawdziwe nazwy |
+| Nazwy egzemplarzy | kolejne litery: „Antila 27 A…J” |
 | Kaucja | 1000 zł (24.4); 1500 zł (27, 30) |
 | Sprzątanie > 9 m | Antila 30 |
 | Ceny dodatków spoza cennika (pościel, ponton, SUP, skiper) | „do ustalenia” |

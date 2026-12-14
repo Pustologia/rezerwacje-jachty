@@ -2,7 +2,7 @@
  * Oferta online na start sezonu 2027: trzy typy Antila (decyzja Macieja, 14.12.2026).
  * Opisy i parametry: plik „Antila 24.docx” od Macieja, ujednolicone do tych samych sekcji.
  * Ceny (zł/doba, okresy P0..P9): cennik szatanek.pl dla danego rocznika.
- * Liczba egzemplarzy: od Macieja. Kaucja: założenie z MVP (do potwierdzenia).
+ * Liczba egzemplarzy, jednakowy rocznik i cena w typie, wyposażenie i kaucje: potwierdzone przez Macieja.
  */
 import type { SizeClass } from "@prisma/client";
 import type { YachtSection, YachtSpecs } from "../src/lib/domain/yacht-specs";
@@ -154,5 +154,5 @@ export const FLEET: FleetType[] = [
   },
 ];
 
-/** Nazwa egzemplarza w panelu (do podmiany na prawdziwe nazwy jachtów). */
-export const unitName = (t: Pick<FleetType, "shortName">, i: number) => `${t.shortName} nr ${i + 1}`;
+/** Nazwa egzemplarza w panelu: kolejne litery (decyzja Macieja 14.12.2026), np. „Antila 27 A”. */
+export const unitName = (t: Pick<FleetType, "shortName">, i: number) => `${t.shortName} ${String.fromCharCode(65 + i)}`;
