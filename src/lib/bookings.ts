@@ -299,7 +299,7 @@ export async function createBooking(input: {
 }
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
-  OPTION: "niepotwierdzona (opcja)",
+  OPTION: "wstępna (czeka na zaliczkę)",
   CONFIRMED: "potwierdzona",
   PAID: "opłacona",
   CANCELLED: "anulowana",

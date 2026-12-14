@@ -8,7 +8,8 @@ export function BookingRow({ b, hint }: { b: Booking & { yacht: Yacht; customer:
     <Link href={`/admin/rezerwacje/${b.id}`} className="flex min-h-14 items-center gap-3 border-b border-line px-3 py-2 last:border-0 hover:bg-sand">
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{b.kind === "BLOCK" ? "Blokada serwisowa" : `${b.customer?.firstName ?? ""} ${b.customer?.lastName ?? ""}`}</p>
-        <p className="truncate text-sm text-muted">{b.yacht.name} · {formatShort(toISO(b.startDate))}–{formatShort(toISO(b.endDate))}{hint ? ` · ${hint}` : ""}</p>
+        <p className="truncate text-sm text-muted">{b.yacht.name} · {formatShort(toISO(b.startDate))}–{formatShort(toISO(b.endDate))}</p>
+        {hint && <p className={`text-sm ${b.status === "OPTION" ? "font-semibold text-option" : "text-muted"}`}>{hint}</p>}
       </div>
       <StatusBadge status={b.status} kind={b.kind} />
     </Link>

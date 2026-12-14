@@ -3,7 +3,9 @@ import { prisma } from "@/lib/db";
 import { expireOptions } from "@/lib/bookings";
 import { BookingRow, Empty, Section } from "@/components/admin/BookingRow";
 import { addDays, formatPL, nowMs, todayISO } from "@/lib/domain/dates";
-import { dbDate } from "@/lib/season";
+import { dbDate, getSettings } from "@/lib/season";
+import { pln } from "@/lib/domain/pricing";
+import { formatDue, hoursLeftLabel } from "@/lib/domain/booking-money";
 
 export default async function Today() {
   await expireOptions();
@@ -19,10 +21,13 @@ export default async function Today() {
   ]);
   const dayLabel = (d: Date) => { const s = d.toISOString().slice(0, 10); return s === today ? "dziś" : s === tomorrow ? "jutro" : "pojutrze"; };
   const now = nowMs();
-  const left = (d: Date | null) => {
-    if (!d) return "";
-    const h = Math.round((d.getTime() - now) / 3600_000);
-    return h <= 0 ? "wygasa" : h < 24 ? `zostało ${h} h` : `zostało ${Math.round(h / 24)} d`;
+  const { raw } = await getSettings();
+  // Termin zaliczki = koniec opcji (założenie robocze, zob. src/lib/domain/booking-money.ts).
+  const left = (b: (typeof expiring)[number]) => {
+    if (!b.optionExpiresAt) return "";
+    const adv = (b.priceBreakdown as { advance?: number } | null)?.advance;
+    const h = Math.floor((b.optionExpiresAt.getTime() - now) / 3600_000);
+    return `${adv ? `zaliczka ${pln(adv)} ` : ""}do ${formatDue(b.optionExpiresAt)} (${hoursLeftLabel(h)})`;
   };
 
   return (
@@ -32,7 +37,10 @@ export default async function Today() {
           <h1 className="text-2xl font-bold">Plan dnia</h1>
           <p className="text-sm text-muted">{formatPL(today)}</p>
         </div>
-        <Link href="/admin/rezerwacje/nowa" className="btn-primary">+ Nowa</Link>
+        <div className="flex gap-2">
+          <Link href="/admin/jachty" className="btn-ghost">Stan jachtów</Link>
+          <Link href="/admin/rezerwacje/nowa" className="btn-primary">+ Nowa</Link>
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Section title="Odbiory (3 dni)" count={pickups.length}>
@@ -41,8 +49,8 @@ export default async function Today() {
         <Section title="Zwroty (3 dni)" count={returns.length}>
           {returns.length ? returns.map((b) => <BookingRow key={b.id} b={b} hint={`${dayLabel(b.endDate)} 8–11`} />) : <Empty text="Brak zwrotów." />}
         </Section>
-        <Section title="Opcje czekające na wpłatę" count={expiring.length}>
-          {expiring.length ? expiring.map((b) => <BookingRow key={b.id} b={b} hint={left(b.optionExpiresAt)} />) : <Empty text="Brak niepotwierdzonych rezerwacji." />}
+        <Section title={`Czekają na zaliczkę (opcja ${raw.optionHoldHours} h)`} count={expiring.length}>
+          {expiring.length ? expiring.map((b) => <BookingRow key={b.id} b={b} hint={left(b)} />) : <Empty text="Brak rezerwacji czekających na zaliczkę." />}
         </Section>
         <Section title="Ostatnie rezerwacje" action={<Link href="/admin/rezerwacje" className="text-sm text-lake">wszystkie</Link>}>
           {recent.length ? recent.map((b) => <BookingRow key={b.id} b={b} />) : <Empty text="Jeszcze brak rezerwacji." />}

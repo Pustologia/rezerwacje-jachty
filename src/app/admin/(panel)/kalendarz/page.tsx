@@ -5,6 +5,7 @@ import { ACTIVE, expireOptions } from "@/lib/bookings";
 import { addDays, diffDays, isISODate, toISO, todayISO, weekday, weekdayShort, type ISODate } from "@/lib/domain/dates";
 import { dbDate, getSettings } from "@/lib/season";
 import { isSeasonNight } from "@/lib/domain/rules";
+import { formatDue } from "@/lib/domain/booking-money";
 
 export const metadata: Metadata = { title: "Kalendarz floty" };
 
@@ -69,7 +70,7 @@ export default async function FleetCalendar({ searchParams }: { searchParams: Pr
         </div>
       )}
       <div className="flex flex-wrap gap-3 text-xs text-muted">
-        <span><i className="mr-1 inline-block size-3 rounded border border-dashed border-option bg-option-50 align-middle" />niepotwierdzona</span>
+        <span><i className="mr-1 inline-block size-3 rounded border border-dashed border-option bg-option-50 align-middle" />wstępna (czeka na zaliczkę)</span>
         <span><i className="mr-1 inline-block size-3 rounded bg-lake align-middle" />potwierdzona</span>
         <span><i className="mr-1 inline-block size-3 rounded bg-navy align-middle" />opłacona</span>
         <span><i className="stripes mr-1 inline-block size-3 rounded align-middle" />blokada</span>
@@ -118,6 +119,7 @@ export default async function FleetCalendar({ searchParams }: { searchParams: Pr
                   <td key={b.id} colSpan={span} className="border-b border-line p-0.5">
                     <Link href={`/admin/rezerwacje/${b.id}`} className={`flex h-10 items-center overflow-hidden rounded-md px-2 font-semibold whitespace-nowrap ${color}`}>
                       {b.kind === "BLOCK" ? "blokada" : b.customer ? `${b.customer.lastName}` : b.number}
+                      {b.status === "OPTION" && b.optionExpiresAt && <span className="ml-1 font-normal">· zaliczka do {formatDue(b.optionExpiresAt)}</span>}
                     </Link>
                   </td>,
                 );

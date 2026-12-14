@@ -6,10 +6,11 @@ import { addDays, isISODate } from "@/lib/domain/dates";
 
 export const metadata: Metadata = { title: "Nowa rezerwacja" };
 
-export default async function NewBooking({ searchParams }: { searchParams: Promise<{ jacht?: string; od?: string }> }) {
+export default async function NewBooking({ searchParams }: { searchParams: Promise<{ jacht?: string; od?: string; do?: string }> }) {
   const sp = await searchParams;
   const yachts = await prisma.yacht.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } });
   const od = sp.od && isISODate(sp.od) ? sp.od : "";
+  const doDate = od && sp.do && isISODate(sp.do) && sp.do > od ? sp.do : od ? addDays(od, 7) : "";
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-3 text-2xl font-bold">Nowa rezerwacja lub blokada</h1>
@@ -28,7 +29,7 @@ export default async function NewBooking({ searchParams }: { searchParams: Promi
           </select>
         </div>
         <div><label className="label" htmlFor="start">Przyjazd</label><input id="start" name="start" type="date" defaultValue={od} className="field" required /></div>
-        <div><label className="label" htmlFor="end">Zwrot</label><input id="end" name="end" type="date" defaultValue={od ? addDays(od, 7) : ""} className="field" required /></div>
+        <div><label className="label" htmlFor="end">Zwrot</label><input id="end" name="end" type="date" defaultValue={doDate} className="field" required /></div>
         <div><label className="label" htmlFor="firstName">Imię</label><input id="firstName" name="firstName" className="field" /></div>
         <div><label className="label" htmlFor="lastName">Nazwisko</label><input id="lastName" name="lastName" className="field" /></div>
         <div><label className="label" htmlFor="email">E-mail</label><input id="email" name="email" type="email" className="field" /></div>
@@ -36,7 +37,7 @@ export default async function NewBooking({ searchParams }: { searchParams: Promi
         <div><label className="label" htmlFor="people">Osób</label><input id="people" name="people" type="number" min={0} max={12} defaultValue={4} className="field" /></div>
         <div>
           <label className="label" htmlFor="status">Status</label>
-          <select id="status" name="status" className="field"><option value="OPTION">niepotwierdzona (opcja 48 h)</option><option value="CONFIRMED">potwierdzona</option></select>
+          <select id="status" name="status" className="field"><option value="OPTION">wstępna (opcja 48 h, czeka na zaliczkę)</option><option value="CONFIRMED">potwierdzona</option></select>
         </div>
         <div className="sm:col-span-2"><label className="label" htmlFor="notes">Notatki</label><textarea id="notes" name="notes" rows={2} className="field" /></div>
         <div className="grid gap-2 text-sm sm:col-span-2">
