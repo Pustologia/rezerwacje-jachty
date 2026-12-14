@@ -113,7 +113,7 @@ async function main() {
     });
   }
 
-  const email = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
+  const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@example.com").trim().toLowerCase(); // logowanie porównuje małymi literami
   if (process.env.VERCEL === "1" && !process.env.SEED_ADMIN_PASSWORD) {
     // Domyślne hasło nie może trafić do internetu. Na produkcji to błąd; na podglądzie (Preview)
     // pomijamy tylko zakładanie konta – reszta danych startowych się wgrywa, a build przechodzi.
@@ -124,10 +124,13 @@ async function main() {
     return;
   }
   const password = process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo";
+  // Hasło z SEED_ADMIN_PASSWORD nadpisuje hasło tego konta przy każdym wdrożeniu:
+  // żeby zmienić hasło, wystarczy zmienić zmienną w Vercel i zrobić Redeploy.
+  const passwordHash = await bcrypt.hash(password, 10);
   await prisma.adminUser.upsert({
     where: { email },
-    update: {},
-    create: { email, name: "Właściciel", role: "OWNER", passwordHash: await bcrypt.hash(password, 10) },
+    update: process.env.SEED_ADMIN_PASSWORD ? { passwordHash } : {},
+    create: { email, name: "Właściciel", role: "OWNER", passwordHash },
   });
   console.log(`Seed OK. Panel: /admin, login ${email}`);
 }

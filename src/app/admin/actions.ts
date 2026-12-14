@@ -13,7 +13,21 @@ import { markPaymentPaid } from "@/lib/payments";
 export type ActionState = { error?: string; ok?: string };
 
 export async function loginAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const ok = await login(String(fd.get("email") ?? ""), String(fd.get("password") ?? ""));
+  // Brak konfiguracji środowiska (typowe na podglądzie Vercel, gdy zmienne są tylko dla Production)
+  // pokazujemy wprost, zamiast cichego błędu serwera.
+  const env = process.env.VERCEL_ENV === "preview" ? "Preview" : process.env.VERCEL_ENV === "production" ? "Production" : "Production i Preview";
+  if (!process.env.DATABASE_URL) return { error: `Brak bazy danych (DATABASE_URL) dla środowiska ${env}. W Vercel: Settings → Environment Variables → zaznacz ${env} przy DATABASE_URL i zrób Redeploy.` };
+  if ((process.env.SESSION_SECRET ?? "").length < 32) return { error: `Brak SESSION_SECRET (min. 32 znaki) dla środowiska ${env}. W Vercel: Settings → Environment Variables → zaznacz ${env} przy SESSION_SECRET i zrób Redeploy.` };
+  let ok: boolean;
+  try {
+    if ((await prisma.adminUser.count()) === 0) {
+      return { error: `W tej bazie nie ma konta admina. W Vercel zaznacz ${env} przy SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD i zrób Redeploy.` };
+    }
+    ok = await login(String(fd.get("email") ?? ""), String(fd.get("password") ?? ""));
+  } catch (e) {
+    console.error("Logowanie:", e);
+    return { error: "Błąd połączenia z bazą danych. Spróbuj za chwilę." };
+  }
   if (!ok) return { error: "Nieprawidłowy e-mail lub hasło." };
   redirect("/admin");
 }
