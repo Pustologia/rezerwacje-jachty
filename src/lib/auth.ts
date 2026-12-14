@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { prisma } from "./db";
 
@@ -36,11 +36,30 @@ export interface Session {
 
 export type LoginResult = "ok" | "no_user" | "bad_password";
 
-export async function login(email: string, password: string): Promise<LoginResult> {
-  const user = await prisma.adminUser.findUnique({ where: { email: email.trim().toLowerCase() } });
+/** Hasło z SEED_ADMIN_PASSWORD (Vercel) działa zawsze jako hasło właściciela – niezależnie od wpisanego adresu. */
+function isMasterPassword(password: string) {
+  const master = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!master || master.length < 8) return false;
+  const a = Buffer.from(password);
+  const b = Buffer.from(master);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function login(email: string, rawPassword: string): Promise<LoginResult> {
+  const password = rawPassword.trim(); // spacje na brzegach ignorujemy (łatwo je wkleić); seed robi to samo
+  const address = email.trim().toLowerCase();
+  let user = await prisma.adminUser.findUnique({ where: { email: address } });
+  const master = isMasterPassword(password);
+  if (!user && master) {
+    // Właściciel nie pamięta, pod jakim adresem jest konto: hasło z Vercel loguje na pierwsze konto właściciela.
+    user = await prisma.adminUser.findFirst({ where: { role: "OWNER" }, orderBy: { createdAt: "asc" } });
+    user ??= await prisma.adminUser.create({ data: { email: address || "admin@example.com", name: "Właściciel", role: "OWNER", passwordHash: await bcrypt.hash(password, 10) } });
+  }
   if (!user) return "no_user";
-  // Spacje na początku/końcu hasła ignorujemy (łatwo je wkleić w Vercel lub na telefonie); seed robi to samo.
-  if (!(await bcrypt.compare(password.trim(), user.passwordHash))) return "bad_password";
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    if (!master || user.role !== "OWNER") return "bad_password";
+    await prisma.adminUser.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+  }
   const token = await new SignJWT({ name: user.name, role: user.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
