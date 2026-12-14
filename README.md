@@ -54,7 +54,7 @@ System rezerwacji jachtów dla czarterów z Portu Bocianie Gniazdo (Ryn): strona
 Wymagania: Node 22, PostgreSQL 16.
 
 ```bash
-cp .env.example .env          # ustaw DATABASE_URL i SESSION_SECRET
+cp .env.example .env          # ustaw DATABASE_URL (SESSION_SECRET opcjonalny)
 npm install
 npx prisma migrate deploy
 npm run db:seed                # flota, cennik 2027, dodatki, konto admina
@@ -69,7 +69,7 @@ Testy: `npm test` (logika), a z bazą testową: `TEST_DATABASE_URL=postgresql://
 ## Podgląd w internecie (Vercel + Neon, za darmo)
 
 1. vercel.com → zaloguj się przez GitHub → Add New → Project → wybierz `rezerwacje-jachty` (gałąź do podglądu ustawisz w Settings → Git).
-2. Przed „Deploy” dodaj zmienne: `SESSION_SECRET` (min. 32 losowe znaki), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `DEMO_DATA=1` (przykładowe rezerwacje).
+2. Przed „Deploy” dodaj zmienne (Production i Preview): `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (hasło admina – ustawiane przy każdym wdrożeniu, tak się je zmienia), `DEMO_DATA=1` (przykładowe rezerwacje). `SESSION_SECRET` jest opcjonalny: bez niego klucz sesji generuje się sam w bazie.
 3. Po pierwszym wdrożeniu: zakładka Storage → Create Database → Neon (Postgres) → Connect (ustawia `DATABASE_URL`) → Deployments → Redeploy.
 
 Build sam uruchamia migracje, dane startowe i (z `DEMO_DATA=1`) dane demo – skrypt `scripts/prepare-db.mjs`.

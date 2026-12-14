@@ -258,3 +258,9 @@ model SearchLog {
   people    Int?
   results   Int
 }
+
+/// Wewnętrzne ustawienia aplikacji (np. automatycznie wygenerowany klucz sesji).
+model AppSetting {
+  key   String @id
+  value String
+}
