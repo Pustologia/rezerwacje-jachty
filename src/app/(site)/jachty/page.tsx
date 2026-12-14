@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { YachtCard, fromPrice } from "@/components/YachtCard";
 import { prisma } from "@/lib/db";
+import { plural } from "@/lib/domain/yacht-specs";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flota" };
@@ -17,8 +18,9 @@ export default async function Fleet({ searchParams }: { searchParams: Promise<{ 
       ...(sp.typ === "motor" ? { category: "MOTOR" } : sp.typ === "zagiel" ? { category: "SAIL" } : {}),
       ...(people ? { maxPeople: { gte: people } } : {}),
     },
-    include: { prices: true },
+    include: { prices: true, _count: { select: { yachts: { where: { active: true } } } } },
   });
+  const hasMotor = await prisma.yachtType.count({ where: { bookableOnline: true, category: "MOTOR" } });
   const minPrice = (t: (typeof types)[number]) => Math.min(...t.prices.map((p) => p.pricePerNight));
   const sort = sp.sort === "cena" ? "cena" : "osoby";
   types.sort((a, b) => (sort === "cena" ? minPrice(a) - minPrice(b) : a.maxPeople - b.maxPeople || minPrice(a) - minPrice(b)));
@@ -44,18 +46,22 @@ export default async function Fleet({ searchParams }: { searchParams: Promise<{ 
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {chip(href({ typ: undefined }), "Żaglowe i motorowe", !sp.typ)}
-        {chip(href({ typ: "zagiel" }), "Żaglowe", sp.typ === "zagiel")}
-        {chip(href({ typ: "motor" }), "Motorowe", sp.typ === "motor")}
-        <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
+        {hasMotor > 0 && (
+          <>
+            {chip(href({ typ: undefined }), "Żaglowe i motorowe", !sp.typ)}
+            {chip(href({ typ: "zagiel" }), "Żaglowe", sp.typ === "zagiel")}
+            {chip(href({ typ: "motor" }), "Motorowe", sp.typ === "motor")}
+            <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
+          </>
+        )}
         {chip(href({ sort: undefined }), "Od najmniejszych", sort === "osoby")}
         {chip(href({ sort: "cena" }), "Od najtańszych", sort === "cena")}
       </div>
 
-      <p className="mt-5 text-sm text-muted">{types.length} typów jachtów{people ? ` dla min. ${people} osób` : ""}</p>
+      <p className="mt-5 text-sm text-muted">{types.length} {plural(types.length, "typ", "typy", "typów")} jachtów{people ? ` dla min. ${people} osób` : ""}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {types.map((t) => (
-          <YachtCard key={t.id} type={t} href={`/jachty/${t.slug}${people ? `?osoby=${people}` : ""}`} priceLabel={fromPrice(minPrice(t))} priceNote="za dobę" />
+          <YachtCard key={t.id} type={t} href={`/jachty/${t.slug}${people ? `?osoby=${people}` : ""}`} priceLabel={fromPrice(minPrice(t))} priceNote="za dobę" units={t._count.yachts} />
         ))}
       </div>
     </div>

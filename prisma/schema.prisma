@@ -72,6 +72,7 @@ model YachtType {
   id              String        @id @default(cuid())
   slug            String        @unique
   model           String // np. "Antila 27 VIP"
+  shortName       String        @default("") // np. "Antila 27" – do nazw egzemplarzy i nagłówków
   yearLabel       String // np. "2017–2019"
   berths          String // np. "8+2"
   maxPeople       Int
@@ -80,6 +81,10 @@ model YachtType {
   licenseRequired Boolean       @default(true)
   depositAmount   Int // kaucja w groszach
   description     String        @default("")
+  lead            String        @default("") // jedno zdanie „dla kogo” na kartę i stronę jachtu
+  photo           String        @default("") // ścieżka w /public, np. /jachty/antila-27.jpg
+  specs           Json? // parametry wg YachtSpecs (src/lib/domain/yacht-specs.ts)
+  sections        Json? // opis w stałych sekcjach: Na wodzie / Kokpit i pokład / Wnętrze
   features        String[]
   bookableOnline  Boolean       @default(true)
   sortOrder       Int           @default(0)

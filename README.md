@@ -36,12 +36,19 @@ System rezerwacji jachtów dla czarterów z Portu Bocianie Gniazdo (Ryn): strona
 | Termin dopłaty, zasady rezygnacji, treść umowy i OWU | `[PLACEHOLDER]` w umowie PDF i mailach |
 | Dopłata za czarter do 4 dób | 20% – placeholder (dziś 5–60% ustalane indywidualnie) |
 | Okresy cenowe 2027 | z cennika 2026, granice w sezonie przesunięte na soboty 2027 (19.06, 26.06, 14.08, 28.08) |
-| Liczba egzemplarzy | 1 na wariant (2 dla Antila 27 VIP 2017–2019 i Antila 24.4 VIP 2022–2024) |
-| Kaucja | 1000 zł; 1500 zł dla Antila 26.2 i większych |
-| Sprzątanie > 9 m | Antila 30 i 33 |
-| Galia 175 | bez patentu; skuter Sea Doo poza rezerwacją online (cena za godzinę) |
+| Oferta online | 3 typy (`prisma/fleet.ts`): Antila 24.4 VIP 2017–2019 (8 szt.), Antila 27 VIP 2013–2015 (10 szt.), Antila 30 VIP 2020–2021 (4 szt.); pozostałe typy seed ukrywa |
+| Rocznik i cena egzemplarzy | wszystkie egzemplarze typu liczone wg rocznika z opisu – do potwierdzenia |
+| Nazwy egzemplarzy | „Antila 27 nr 1…10” – do podmiany na prawdziwe nazwy |
+| Kaucja | 1000 zł (24.4); 1500 zł (27, 30) |
+| Sprzątanie > 9 m | Antila 30 |
 | Ceny dodatków spoza cennika (pościel, ponton, SUP, skiper) | „do ustalenia” |
 | Dane firmy (nazwa, NIP, konto, telefon) | zmienne `COMPANY_*` |
+
+## Strony jachtów i przydział egzemplarzy
+
+- Każdy typ ma ten sam układ: zdjęcie, liczba osób na wierzchu, jedno zdanie „dla kogo”, 4 kluczowe dane, wyposażenie, opis w sekcjach **Na wodzie / Kokpit i pokład / Wnętrze**, tabela 13 parametrów, warunki, cennik. Treści i parametry: `prisma/fleet.ts`, zdjęcia: `public/jachty/`.
+- Klient rezerwuje **typ**, a system sam wybiera egzemplarz metodą „dopasuj ciasno” (`src/lib/domain/allocation.ts`): rezerwacja trafia na jacht, do którego najlepiej przylega, żeby wolne terminy zostawały w całości na innych. Admin może potem przenieść rezerwację na inny egzemplarz.
+- Kalendarz floty grupuje egzemplarze po typie i pokazuje, ile jachtów danego typu jest wolnych każdej nocy.
 
 ## Uruchomienie lokalne
 

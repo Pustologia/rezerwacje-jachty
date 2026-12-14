@@ -2,8 +2,9 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type BookingStatus } from "@prisma/client";
 import { prisma } from "./db";
 import { dbDate, getPriceTable, getSettings } from "./season";
-import { diffDays, toISO, todayISO, type ISODate } from "./domain/dates";
+import { addDays, diffDays, toISO, todayISO, type ISODate } from "./domain/dates";
 import { validateStay } from "./domain/rules";
+import { rankUnits } from "./domain/allocation";
 import { computeQuote, PricingError, type AddonDef, type Quote } from "./domain/pricing";
 
 export const ACTIVE: BookingStatus[] = ["OPTION", "CONFIRMED", "PAID"];
@@ -211,7 +212,21 @@ export async function createBooking(input: {
         } else {
           const free = await freeYachts(input.start, input.end, { typeId: yachtTypeId }, tx);
           if (!free.length) throw new BookingError("TAKEN", "Ten jacht jest już zajęty w wybranym terminie. Wybierz inny termin lub jacht.");
-          yachtId = free[attempt % free.length].id;
+          const near = await tx.booking.findMany({
+            where: {
+              yachtId: { in: free.map((y) => y.id) },
+              status: { in: ACTIVE },
+              startDate: { lt: dbDate(addDays(input.end, 28)) },
+              endDate: { gt: dbDate(addDays(input.start, -28)) },
+            },
+            select: { yachtId: true, startDate: true, endDate: true },
+          });
+          const ranked = rankUnits(
+            free.map((y) => ({ id: y.id, ranges: near.filter((b) => b.yachtId === y.id).map((b) => ({ start: toISO(b.startDate), end: toISO(b.endDate) })) })),
+            input.start,
+            input.end,
+          );
+          yachtId = ranked[attempt % ranked.length];
         }
 
         let customerId: string | null = null;
