@@ -115,7 +115,13 @@ async function main() {
 
   const email = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
   if (process.env.VERCEL === "1" && !process.env.SEED_ADMIN_PASSWORD) {
-    throw new Error("Ustaw SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD w ustawieniach projektu na Vercel (domyślne hasło nie może trafić do internetu).");
+    // Domyślne hasło nie może trafić do internetu. Na produkcji to błąd; na podglądzie (Preview)
+    // pomijamy tylko zakładanie konta – reszta danych startowych się wgrywa, a build przechodzi.
+    if (process.env.VERCEL_ENV === "production") {
+      throw new Error("Ustaw SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD w ustawieniach projektu na Vercel (domyślne hasło nie może trafić do internetu).");
+    }
+    console.warn("UWAGA: brak SEED_ADMIN_PASSWORD dla tego środowiska – nie zakładam konta admina (dodaj zmienną także dla Preview).");
+    return;
   }
   const password = process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo";
   await prisma.adminUser.upsert({
