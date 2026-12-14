@@ -43,11 +43,12 @@ export default async function Dashboard() {
         const z = toISO(b.endDate) < sEnd ? toISO(b.endDate) : sEnd;
         return s + Math.max(0, diffDays(a, z));
       }, 0);
-      return { label: `${t.model} ${t.yearLabel}`, pct: Math.round((booked / (seasonNights * t.yachts.length)) * 100), count: firm.filter((b) => ids.has(b.yachtId)).length };
+      return { label: `${t.model} ${t.yearLabel} (${t.yachts.length} szt.)`, booked, units: t.yachts.length, pct: Math.round((booked / (seasonNights * t.yachts.length)) * 100), count: firm.filter((b) => ids.has(b.yachtId)).length };
     })
     .sort((a, b) => b.pct - a.pct);
   const totalUnits = types.reduce((s, t) => s + t.yachts.length, 0);
-  const totalOcc = totalUnits ? Math.round((occ.reduce((s, o) => s + o.pct * 1, 0) / Math.max(1, occ.length))) : 0;
+  // Obłożenie całej floty ważone liczbą egzemplarzy (typ z 10 jachtami waży więcej niż z 4).
+  const totalOcc = totalUnits ? Math.round((occ.reduce((s, o) => s + o.booked, 0) / (seasonNights * totalUnits)) * 100) : 0;
 
   const byWeek = new Map<string, { n: number; zero: number }>();
   for (const s of searches) {
