@@ -34,9 +34,13 @@ export interface Session {
   role: Role;
 }
 
-export async function login(email: string, password: string): Promise<boolean> {
+export type LoginResult = "ok" | "no_user" | "bad_password";
+
+export async function login(email: string, password: string): Promise<LoginResult> {
   const user = await prisma.adminUser.findUnique({ where: { email: email.trim().toLowerCase() } });
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) return false;
+  if (!user) return "no_user";
+  // Spacje na początku/końcu hasła ignorujemy (łatwo je wkleić w Vercel lub na telefonie); seed robi to samo.
+  if (!(await bcrypt.compare(password.trim(), user.passwordHash))) return "bad_password";
   const token = await new SignJWT({ name: user.name, role: user.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
@@ -44,7 +48,7 @@ export async function login(email: string, password: string): Promise<boolean> {
     .setExpirationTime(`${MAX_AGE}s`)
     .sign(await secret());
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: MAX_AGE });
-  return true;
+  return "ok";
 }
 
 export async function logout() {

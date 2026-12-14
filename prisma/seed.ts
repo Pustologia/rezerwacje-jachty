@@ -123,7 +123,7 @@ async function main() {
     console.warn("UWAGA: brak SEED_ADMIN_PASSWORD dla tego środowiska – nie zakładam konta admina (dodaj zmienną także dla Preview).");
     return;
   }
-  const password = process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo";
+  const password = (process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo").trim();
   // Hasło z SEED_ADMIN_PASSWORD nadpisuje hasło tego konta przy każdym wdrożeniu:
   // żeby zmienić hasło, wystarczy zmienić zmienną w Vercel i zrobić Redeploy.
   const passwordHash = await bcrypt.hash(password, 10);
@@ -132,7 +132,8 @@ async function main() {
     update: process.env.SEED_ADMIN_PASSWORD ? { passwordHash } : {},
     create: { email, name: "Właściciel", role: "OWNER", passwordHash },
   });
-  console.log(`Seed OK. Panel: /admin, login ${email}`);
+  const admins = await prisma.adminUser.findMany({ select: { email: true } });
+  console.log(`Seed OK. Panel: /admin, login ${email}${process.env.SEED_ADMIN_PASSWORD ? " (hasło ustawione z SEED_ADMIN_PASSWORD)" : ""}. Konta admina w bazie: ${admins.map((a) => a.email).join(", ")}`);
 }
 
 main()

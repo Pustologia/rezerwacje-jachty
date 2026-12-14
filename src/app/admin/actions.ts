@@ -17,17 +17,19 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   // pokazujemy wprost, zamiast cichego błędu serwera.
   const env = process.env.VERCEL_ENV === "preview" ? "Preview" : process.env.VERCEL_ENV === "production" ? "Production" : "Production i Preview";
   if (!process.env.DATABASE_URL) return { error: `Brak bazy danych (DATABASE_URL) dla środowiska ${env}. W Vercel: Settings → Environment Variables → zaznacz ${env} przy DATABASE_URL i zrób Redeploy.` };
-  let ok: boolean;
+  let result: Awaited<ReturnType<typeof login>>;
   try {
     if ((await prisma.adminUser.count()) === 0) {
       return { error: `W tej bazie nie ma konta admina. W Vercel zaznacz ${env} przy SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD i zrób Redeploy.` };
     }
-    ok = await login(String(fd.get("email") ?? ""), String(fd.get("password") ?? ""));
+    result = await login(String(fd.get("email") ?? ""), String(fd.get("password") ?? ""));
   } catch (e) {
     console.error("Logowanie:", e);
     return { error: "Błąd połączenia z bazą danych. Spróbuj za chwilę." };
   }
-  if (!ok) return { error: "Nieprawidłowy e-mail lub hasło." };
+  // Panel ma jednego właściciela, więc wolimy konkretną podpowiedź niż ogólne „zły e-mail lub hasło”.
+  if (result === "no_user") return { error: "Nie ma konta admina z tym adresem. Wpisz adres ze zmiennej SEED_ADMIN_EMAIL w Vercel, a jeśli jej nie ma – admin@example.com." };
+  if (result === "bad_password") return { error: "Złe hasło. Hasło to wartość zmiennej SEED_ADMIN_PASSWORD w Vercel (po jej zmianie potrzebny jest Redeploy)." };
   redirect("/admin");
 }
 
