@@ -127,6 +127,15 @@ async function main() {
   // Hasło z SEED_ADMIN_PASSWORD nadpisuje hasło tego konta przy każdym wdrożeniu:
   // żeby zmienić hasło, wystarczy zmienić zmienną w Vercel i zrobić Redeploy.
   const passwordHash = await bcrypt.hash(password, 10);
+  // Nowy SEED_ADMIN_EMAIL: zmieniamy adres domyślnego konta zamiast zakładać drugie.
+  const DEFAULT_EMAIL = "admin@example.com";
+  if (email !== DEFAULT_EMAIL && !(await prisma.adminUser.findUnique({ where: { email } }))) {
+    const def = await prisma.adminUser.findUnique({ where: { email: DEFAULT_EMAIL } });
+    if (def) {
+      await prisma.adminUser.update({ where: { id: def.id }, data: { email } });
+      console.log(`Zmieniono adres konta admina: ${DEFAULT_EMAIL} → ${email}`);
+    }
+  }
   await prisma.adminUser.upsert({
     where: { email },
     update: process.env.SEED_ADMIN_PASSWORD ? { passwordHash } : {},
