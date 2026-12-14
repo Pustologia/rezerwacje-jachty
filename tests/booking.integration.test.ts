@@ -12,13 +12,30 @@ describe.skipIf(!url)("rezerwacje na bazie", async () => {
   const { prisma } = await import("@/lib/db");
   const { createBooking, updateBooking, expireOptions, BookingError } = await import("@/lib/bookings");
   const customer = (n: number) => ({ email: `test${n}@example.com`, firstName: "Jan", lastName: `Test${n}`, phone: "600000000" });
-  let single: string; // typ z 1 egzemplarzem
-  let double: string; // typ z 2 egzemplarzami
+  let single: string; // typ testowy z 1 egzemplarzem
+  let double: string; // typ testowy z 2 egzemplarzami
+  let antila30: string; // typ z floty: 4 egzemplarze
+
+  /** Typ testowy (niewidoczny online) z cennikiem skopiowanym z Antili 24.4 i N egzemplarzami. */
+  async function testType(slug: string, units: number) {
+    const src = await prisma.yachtType.findUniqueOrThrow({ where: { slug: "antila-24-4-vip-2017-2019" }, include: { prices: true } });
+    await prisma.yacht.deleteMany({ where: { yachtType: { slug } } });
+    await prisma.yachtType.deleteMany({ where: { slug } });
+    const t = await prisma.yachtType.create({
+      data: {
+        slug, model: slug, yearLabel: "test", berths: "6+2", maxPeople: 8, depositAmount: 100000, features: [], bookableOnline: false,
+        prices: { create: src.prices.map((p) => ({ periodId: p.periodId, pricePerNight: p.pricePerNight })) },
+        yachts: { create: Array.from({ length: units }, (_, i) => ({ name: `${slug} ${i + 1}`, sortOrder: 9000 + i })) },
+      },
+    });
+    return t.id;
+  }
 
   beforeAll(async () => {
-    const types = await prisma.yachtType.findMany({ include: { _count: { select: { yachts: true } } } });
-    single = types.find((t) => t._count.yachts === 1)!.id;
-    double = types.find((t) => t._count.yachts === 2)!.id;
+    await prisma.booking.deleteMany({});
+    single = await testType("test-single", 1);
+    double = await testType("test-double", 2);
+    antila30 = (await prisma.yachtType.findUniqueOrThrow({ where: { slug: "antila-30-vip-2020-2021" } })).id;
   });
   beforeEach(async () => {
     await prisma.booking.deleteMany({});
@@ -41,6 +58,23 @@ describe.skipIf(!url)("rezerwacje na bazie", async () => {
     const ok = r.filter((x) => x.status === "fulfilled") as PromiseFulfilledResult<{ yachtId: string }>[];
     expect(ok).toHaveLength(2);
     expect(new Set(ok.map((x) => x.value.yachtId)).size).toBe(2);
+  });
+
+  it("Antila 30 (4 egzemplarze): 6 równoczesnych rezerwacji tygodnia – przechodzą 4, każda na innym jachcie", async () => {
+    const r = await Promise.allSettled(
+      [1, 2, 3, 4, 5, 6].map((n) => createBooking({ yachtTypeId: antila30, start: "2027-07-03", end: "2027-07-10", people: 8, customer: customer(n), actor: "test" })),
+    );
+    const ok = r.filter((x) => x.status === "fulfilled") as PromiseFulfilledResult<{ yachtId: string }>[];
+    expect(ok).toHaveLength(4);
+    expect(new Set(ok.map((x) => x.value.yachtId)).size).toBe(4);
+  });
+
+  it("kolejny tydzień trafia na ten sam jacht (wolne tygodnie zostają w całości na innych)", async () => {
+    const a = await createBooking({ yachtTypeId: antila30, start: "2027-07-03", end: "2027-07-10", people: 8, customer: customer(1), actor: "test" });
+    const other = await prisma.yacht.findFirstOrThrow({ where: { yachtTypeId: antila30, id: { not: a.yachtId } } });
+    await createBooking({ yachtId: other.id, start: "2027-07-24", end: "2027-07-31", people: 8, customer: customer(2), actor: "test" });
+    const b = await createBooking({ yachtTypeId: antila30, start: "2027-07-10", end: "2027-07-17", people: 8, customer: customer(3), actor: "test" });
+    expect(b.yachtId).toBe(a.yachtId);
   });
 
   it("baza sama blokuje nakładający się wpis (nawet z pominięciem aplikacji)", async () => {

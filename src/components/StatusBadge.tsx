@@ -8,7 +8,7 @@ const STYLES: Record<BookingStatus, string> = {
   EXPIRED: "bg-gray-100 text-gray-500",
 };
 const LABELS: Record<BookingStatus, string> = {
-  OPTION: "niepotwierdzona",
+  OPTION: "wstępna",
   CONFIRMED: "potwierdzona",
   PAID: "opłacona",
   CANCELLED: "anulowana",

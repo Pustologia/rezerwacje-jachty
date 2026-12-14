@@ -77,7 +77,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
             <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4">
               {results.map(({ type, freeCount, quote }) => (
                 <YachtCard key={type.id} type={type} href={`/rezerwacja/${type.slug}?${base}`} priceLabel={pln(quote.total)}
-                  priceNote={`za ${quote.nights} dób`} extra={freeCount === 1 ? "ostatni wolny" : undefined} />
+                  priceNote={`za ${quote.nights} dób`} extra={freeCount === 1 ? "ostatni wolny" : freeCount === 2 ? "ostatnie 2 wolne" : undefined} />
               ))}
             </div>
           </>

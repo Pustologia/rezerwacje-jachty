@@ -22,7 +22,8 @@ export function AvailabilityCalendar({ slug, units, periods, rules, today, month
 
   const unitFree = (u: UnitBusy, s: ISODate, e: ISODate) => !u.ranges.some((r) => s < r.end && r.start < e);
   const nightFree = (d: ISODate) => units.some((u) => unitFree(u, d, addDays(d, 1)));
-  const rangeFree = (s: ISODate, e: ISODate) => units.some((u) => unitFree(u, s, e));
+  const freeUnits = (s: ISODate, e: ISODate) => units.filter((u) => unitFree(u, s, e)).length;
+  const rangeFree = (s: ISODate, e: ISODate) => freeUnits(s, e) > 0;
   const priceOf = (d: ISODate) => periods.find((p) => d >= p.start && d < p.end)?.pricePerNight;
 
   function pick(d: ISODate) {
@@ -96,6 +97,10 @@ export function AvailabilityCalendar({ slug, units, periods, rules, today, month
         {start && end ? (
           <>
             <p className="text-sm">{formatPL(start)} – {formatPL(end)} · {diffDays(start, end)} dób</p>
+            {!error && units.length > 1 && (() => {
+              const f = freeUnits(start, end);
+              return <p className={`mt-1 text-sm font-semibold ${f <= 2 ? "text-option" : "text-lake"}`}>{f === 1 ? "Ostatni wolny jacht w tym terminie" : `Wolne jachty w tym terminie: ${f} z ${units.length}`}</p>;
+            })()}
             {error ? (
               <p role="alert" className="mt-2 rounded-lg bg-option-50 p-3 text-sm text-option">{error}</p>
             ) : (

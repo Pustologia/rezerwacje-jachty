@@ -1,10 +1,12 @@
 /**
- * Dane startowe: flota i cennik z szatanek.pl/czartery/cennik-czarterow (stan 8.12.2026),
+ * Dane startowe: flota (prisma/fleet.ts) i cennik z szatanek.pl/czartery/cennik-czarterow,
  * okresy przesunięte na kalendarz 2027 (granice w sezonie na soboty).
- * Uwaga: liczba egzemplarzy każdego wariantu, długości i kaucje to ZAŁOŻENIA do potwierdzenia.
+ * Typy spoza FLEET (np. z poprzedniej wersji danych) są wyłączane z rezerwacji online
+ * razem z egzemplarzami – nic nie jest kasowane.
  */
-import { PrismaClient, type SizeClass, type YachtCategory } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { FLEET, unitName } from "./fleet";
 
 const prisma = new PrismaClient();
 const d = (s: string) => new Date(s + "T00:00:00Z");
@@ -22,41 +24,6 @@ const PERIODS_2027 = [
   { code: "P9", name: "jesień", start: "2027-09-27", end: "2028-01-01" },
 ];
 
-type T = {
-  model: string; years: string; berths: string; maxPeople: number; prices: number[];
-  category?: YachtCategory; size?: SizeClass; deposit?: number; license?: boolean; online?: boolean; features?: string[];
-};
-
-// Ceny w zł za dobę, kolejno P0..P9.
-const FLEET: T[] = [
-  { model: "Corvette 600", years: "2011", berths: "5", maxPeople: 5, prices: [140, 270, 140, 270, 180, 220, 270, 220, 140, 120] },
-  { model: "Sasanka 660 Supernova", years: "2006–2008", berths: "6", maxPeople: 6, prices: [140, 270, 140, 270, 180, 220, 270, 220, 140, 120] },
-  { model: "Sasanka 660 Supernova", years: "2011", berths: "6", maxPeople: 6, prices: [160, 300, 160, 300, 210, 260, 300, 260, 170, 140] },
-  { model: "Sasanka 660 Supernova", years: "2013", berths: "6", maxPeople: 6, prices: [180, 320, 180, 320, 220, 280, 320, 280, 190, 160] },
-  { model: "Sasanka 660 Supernova", years: "2015", berths: "5", maxPeople: 5, prices: [190, 330, 190, 330, 230, 290, 330, 290, 200, 170] },
-  { model: "Antila 24", years: "2009–2012", berths: "6+2", maxPeople: 8, prices: [210, 350, 210, 350, 250, 310, 350, 310, 210, 190] },
-  { model: "Antila 24 VIP", years: "2013–2015", berths: "6+2", maxPeople: 8, prices: [250, 390, 250, 390, 290, 350, 390, 350, 260, 220], features: ["ogrzewanie", "lodówka"] },
-  { model: "Antila 24.4 VIP", years: "2017–2019", berths: "6+2", maxPeople: 8, prices: [310, 440, 310, 440, 330, 400, 440, 400, 330, 300], features: ["ogrzewanie", "lodówka"] },
-  { model: "Antila 24.4 VIP", years: "2020–2021", berths: "6+2", maxPeople: 8, prices: [340, 480, 340, 480, 360, 440, 480, 440, 360, 330], features: ["ogrzewanie", "lodówka"] },
-  { model: "Antila 24.4 VIP", years: "2022–2024", berths: "6+2", maxPeople: 8, prices: [360, 500, 360, 500, 390, 470, 500, 470, 390, 350], features: ["ogrzewanie", "lodówka"] },
-  { model: "Antila 26", years: "2008–2010", berths: "6+2", maxPeople: 8, prices: [210, 350, 210, 350, 260, 310, 350, 320, 210, 190] },
-  { model: "Antila 26 CC VIP", years: "2014", berths: "6+2", maxPeople: 8, prices: [350, 490, 350, 490, 400, 440, 490, 430, 360, 290], features: ["ogrzewanie", "lodówka"] },
-  { model: "Antila 26 CC VIP", years: "2020", berths: "6+2", maxPeople: 8, prices: [380, 520, 390, 530, 450, 490, 530, 490, 400, 330], features: ["ogrzewanie", "lodówka"] },
-  { model: "Antila 26.2 VIP", years: "2024, 2026", berths: "6+2", maxPeople: 8, prices: [420, 550, 430, 570, 480, 510, 580, 510, 440, 360], features: ["ogrzewanie", "lodówka"], deposit: 1500 },
-  { model: "Antila 27 VIP", years: "2013–2015", berths: "8+2", maxPeople: 10, prices: [380, 510, 390, 530, 450, 490, 530, 490, 400, 330], features: ["ogrzewanie", "lodówka"], deposit: 1500 },
-  { model: "Antila 27 VIP", years: "2017–2019", berths: "8+2", maxPeople: 10, prices: [420, 550, 430, 570, 480, 510, 570, 510, 440, 360], features: ["ogrzewanie", "lodówka"], deposit: 1500 },
-  { model: "Antila 27 VIP", years: "2021–2022", berths: "8+2", maxPeople: 10, prices: [470, 590, 470, 620, 520, 570, 620, 570, 490, 390], features: ["ogrzewanie", "lodówka"], deposit: 1500 },
-  { model: "Antila 28.2 VIP", years: "2023, 2025", berths: "8+2", maxPeople: 10, prices: [530, 700, 560, 800, 630, 700, 800, 760, 640, 530], features: ["ogrzewanie", "lodówka"], deposit: 1500 },
-  { model: "Antila 30 VIP", years: "2020–2021", berths: "8+2", maxPeople: 10, prices: [680, 850, 680, 850, 720, 790, 870, 780, 700, 650], features: ["ogrzewanie", "lodówka"], deposit: 1500, size: "OVER_9M" },
-  { model: "Antila 33 VIP", years: "2017", berths: "8+2", maxPeople: 10, prices: [640, 830, 640, 830, 700, 760, 850, 760, 680, 630], features: ["ogrzewanie", "lodówka"], deposit: 1500, size: "OVER_9M" },
-  { model: "Laguna 25", years: "2010", berths: "6+2", maxPeople: 8, prices: [210, 350, 210, 350, 250, 310, 350, 310, 210, 190] },
-  { model: "Solina 27 VIP", years: "2013–2015", berths: "6+2", maxPeople: 8, prices: [350, 490, 350, 490, 400, 420, 440, 490, 430, 360], features: ["ogrzewanie", "lodówka"] },
-  { model: "Solina 27", years: "2013–2015", berths: "6+2", maxPeople: 8, prices: [300, 440, 300, 440, 350, 390, 440, 390, 340, 280] },
-  { model: "Solina 27", years: "2010", berths: "6+2", maxPeople: 8, prices: [240, 400, 260, 380, 330, 360, 400, 350, 290, 250] },
-  { model: "Omega", years: "2010", berths: "5", maxPeople: 5, prices: [100, 120, 100, 120, 120, 120, 120, 120, 120, 110] },
-  { model: "Galia 175 Open", years: "2014", berths: "5", maxPeople: 5, prices: Array(10).fill(450), category: "MOTOR", license: false, features: ["łódź motorowa"] },
-];
-
 const ADDONS = [
   { code: "SPRZATANIE_9", name: "Sprzątanie końcowe (jacht do 9 m)", pricing: "PER_BOOKING", price: 15000, mandatory: true },
   { code: "SPRZATANIE_9PLUS", name: "Sprzątanie końcowe (jacht powyżej 9 m)", pricing: "PER_BOOKING", price: 20000, mandatory: true },
@@ -69,10 +36,6 @@ const ADDONS = [
   { code: "PONTON", name: "Ponton z silnikiem", pricing: "ON_REQUEST", price: null },
   { code: "SUP", name: "Deska SUP", pricing: "ON_REQUEST", price: null },
 ] as const;
-
-function slugify(s: string) {
-  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-}
 
 async function main() {
   await prisma.seasonSettings.upsert({
@@ -92,24 +55,27 @@ async function main() {
     );
   }
 
-  let order = 0;
-  for (const t of FLEET) {
-    const slug = slugify(`${t.model} ${t.years}`);
+  for (const [order, t] of FLEET.entries()) {
     const data = {
       model: t.model,
+      shortName: t.shortName,
       yearLabel: t.years,
       berths: t.berths,
       maxPeople: t.maxPeople,
-      category: t.category ?? "SAIL",
-      sizeClass: t.size ?? "UP_TO_9M",
-      licenseRequired: t.license ?? true,
-      depositAmount: (t.deposit ?? 1000) * 100,
-      features: t.features ?? [],
-      bookableOnline: t.online ?? true,
-      sortOrder: order++,
-      description: "[OPIS JACHTU – do uzupełnienia: długość, kabiny, silnik, zanurzenie, wyposażenie]",
+      category: "SAIL" as const,
+      sizeClass: t.size,
+      licenseRequired: true,
+      depositAmount: t.deposit * 100,
+      features: t.features,
+      bookableOnline: true,
+      sortOrder: order,
+      lead: t.lead,
+      photo: t.photo,
+      specs: t.specs as unknown as Prisma.InputJsonValue,
+      sections: t.sections as unknown as Prisma.InputJsonValue,
+      description: "",
     };
-    const type = await prisma.yachtType.upsert({ where: { slug }, update: data, create: { slug, ...data } });
+    const type = await prisma.yachtType.upsert({ where: { slug: t.slug }, update: data, create: { slug: t.slug, ...data } });
     for (const [i, p] of periods.entries()) {
       await prisma.typePrice.upsert({
         where: { yachtTypeId_periodId: { yachtTypeId: type.id, periodId: p.id } },
@@ -117,13 +83,27 @@ async function main() {
         create: { yachtTypeId: type.id, periodId: p.id, pricePerNight: t.prices[i] * 100 },
       });
     }
-    // ZAŁOŻENIE: 1 egzemplarz na wariant (Antila 27 VIP 2017–2019 i Antila 24.4 – 2, żeby pokazać pulę).
-    const count = /antila-27-vip-2017|antila-24-4-vip-2022/.test(slug) ? 2 : 1;
-    const existing = await prisma.yacht.count({ where: { yachtTypeId: type.id } });
-    for (let i = existing; i < count; i++) {
-      await prisma.yacht.create({ data: { yachtTypeId: type.id, name: `${t.model} (${t.years}) #${i + 1}`, sortOrder: order * 10 + i } });
+    // Egzemplarze: dokładnie t.units aktywnych. Nazwy nadane ręcznie (inne niż automatyczne) zostają.
+    const units = await prisma.yacht.findMany({ where: { yachtTypeId: type.id }, orderBy: [{ active: "desc" }, { sortOrder: "asc" }] });
+    for (let i = 0; i < Math.max(units.length, t.units); i++) {
+      const u = units[i];
+      const active = i < t.units;
+      const sortOrder = order * 100 + i;
+      if (!u) {
+        await prisma.yacht.create({ data: { yachtTypeId: type.id, name: unitName(t, i), sortOrder } });
+        continue;
+      }
+      const autoName = /#\d+$| nr \d+$| [A-Z]$/.test(u.name);
+      await prisma.yacht.update({ where: { id: u.id }, data: { active, sortOrder, ...(autoName ? { name: unitName(t, i) } : {}) } });
+      if (u.active && !active) console.warn(`Wyłączono nadmiarowy egzemplarz ${u.name}`);
     }
   }
+
+  // Poza ofertą: typy spoza FLEET nie są widoczne dla klientów, ich egzemplarze znikają z kalendarza.
+  const offered = FLEET.map((t) => t.slug);
+  const hidden = await prisma.yachtType.updateMany({ where: { slug: { notIn: offered }, bookableOnline: true }, data: { bookableOnline: false } });
+  await prisma.yacht.updateMany({ where: { active: true, yachtType: { slug: { notIn: offered } } }, data: { active: false } });
+  if (hidden.count) console.log(`Ukryto ${hidden.count} typów spoza oferty.`);
 
   for (const [i, a] of ADDONS.entries()) {
     await prisma.addon.upsert({
@@ -133,17 +113,36 @@ async function main() {
     });
   }
 
-  const email = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
+  const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@example.com").trim().toLowerCase(); // logowanie porównuje małymi literami
   if (process.env.VERCEL === "1" && !process.env.SEED_ADMIN_PASSWORD) {
-    throw new Error("Ustaw SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD w ustawieniach projektu na Vercel (domyślne hasło nie może trafić do internetu).");
+    // Domyślne hasło nie może trafić do internetu. Na produkcji to błąd; na podglądzie (Preview)
+    // pomijamy tylko zakładanie konta – reszta danych startowych się wgrywa, a build przechodzi.
+    if (process.env.VERCEL_ENV === "production") {
+      throw new Error("Ustaw SEED_ADMIN_EMAIL i SEED_ADMIN_PASSWORD w ustawieniach projektu na Vercel (domyślne hasło nie może trafić do internetu).");
+    }
+    console.warn("UWAGA: brak SEED_ADMIN_PASSWORD dla tego środowiska – nie zakładam konta admina (dodaj zmienną także dla Preview).");
+    return;
   }
-  const password = process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo";
+  const password = (process.env.SEED_ADMIN_PASSWORD ?? "zmien-to-haslo").trim();
+  // Hasło z SEED_ADMIN_PASSWORD nadpisuje hasło tego konta przy każdym wdrożeniu:
+  // żeby zmienić hasło, wystarczy zmienić zmienną w Vercel i zrobić Redeploy.
+  const passwordHash = await bcrypt.hash(password, 10);
+  // Nowy SEED_ADMIN_EMAIL: zmieniamy adres domyślnego konta zamiast zakładać drugie.
+  const DEFAULT_EMAIL = "admin@example.com";
+  if (email !== DEFAULT_EMAIL && !(await prisma.adminUser.findUnique({ where: { email } }))) {
+    const def = await prisma.adminUser.findUnique({ where: { email: DEFAULT_EMAIL } });
+    if (def) {
+      await prisma.adminUser.update({ where: { id: def.id }, data: { email } });
+      console.log(`Zmieniono adres konta admina: ${DEFAULT_EMAIL} → ${email}`);
+    }
+  }
   await prisma.adminUser.upsert({
     where: { email },
-    update: {},
-    create: { email, name: "Właściciel", role: "OWNER", passwordHash: await bcrypt.hash(password, 10) },
+    update: process.env.SEED_ADMIN_PASSWORD ? { passwordHash } : {},
+    create: { email, name: "Właściciel", role: "OWNER", passwordHash },
   });
-  console.log(`Seed OK. Panel: /admin, login ${email}`);
+  const admins = await prisma.adminUser.findMany({ select: { email: true } });
+  console.log(`Seed OK. Panel: /admin, login ${email}${process.env.SEED_ADMIN_PASSWORD ? " (hasło ustawione z SEED_ADMIN_PASSWORD)" : ""}. Konta admina w bazie: ${admins.map((a) => a.email).join(", ")}`);
 }
 
 main()

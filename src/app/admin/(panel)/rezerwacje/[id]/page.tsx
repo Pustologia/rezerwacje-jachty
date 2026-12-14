@@ -60,7 +60,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
             <div>
               <label className="label" htmlFor="status">Status</label>
               <select id="status" name="status" defaultValue={b.status} className="field">
-                <option value="OPTION">niepotwierdzona (opcja)</option>
+                <option value="OPTION">wstępna (czeka na zaliczkę)</option>
                 <option value="CONFIRMED">potwierdzona</option>
                 <option value="PAID">opłacona</option>
                 <option value="CANCELLED">anulowana</option>

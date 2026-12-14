@@ -1,6 +1,8 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { YachtType } from "@prisma/client";
 import { pln } from "@/lib/domain/pricing";
+import { plural } from "@/lib/domain/yacht-specs";
 
 export function YachtSilhouette({ className = "" }: { className?: string }) {
   return (
@@ -27,18 +29,30 @@ export function Capacity({ type, size = "sm" }: { type: Pick<YachtType, "maxPeop
   );
 }
 
-export function YachtCard({ type, priceLabel, priceNote, href, extra }: { type: YachtType; priceLabel: string; priceNote?: string; href: string; extra?: React.ReactNode }) {
+/** Zdjęcie typu jachtu (albo sylwetka, gdy zdjęcia jeszcze nie ma). Rodzic ustala rozmiar i `relative`. */
+export function YachtPhoto({ type, sizes, preload }: { type: Pick<YachtType, "photo" | "model">; sizes: string; preload?: boolean }) {
+  return type.photo ? (
+    <Image src={type.photo} alt={type.model} fill sizes={sizes} preload={preload} className="object-cover" />
+  ) : (
+    <YachtSilhouette className="absolute inset-0 size-full" />
+  );
+}
+
+export function YachtCard({ type, priceLabel, priceNote, href, extra, units }: { type: YachtType; priceLabel: string; priceNote?: string; href: string; extra?: React.ReactNode; units?: number }) {
   return (
     <Link href={href} className="card group flex overflow-hidden transition hover:shadow-md sm:flex-col">
-      <YachtSilhouette className="w-28 shrink-0 sm:aspect-[16/9] sm:w-full" />
+      <div className="relative w-28 shrink-0 sm:aspect-[16/9] sm:w-full">
+        <YachtPhoto type={type} sizes="(max-width: 640px) 112px, (max-width: 1024px) 50vw, 33vw" />
+      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:p-4">
         <h3 className="text-base leading-tight font-bold group-hover:text-lake sm:text-lg">
           {type.model} <span className="font-normal text-muted">· {type.yearLabel}</span>
         </h3>
         <div><Capacity type={type} /></div>
+        {type.lead && <p className="hidden text-sm text-muted sm:line-clamp-2">{type.lead}</p>}
         <p className="text-xs text-muted">
           {type.category === "MOTOR" ? "motorowy" : "żaglowy"}{type.licenseRequired ? " · patent wymagany" : " · bez patentu"}
-          {type.features.length > 0 && ` · ${type.features.join(", ")}`}
+          {units ? ` · ${units} ${plural(units, "jacht", "jachty", "jachtów")} we flocie` : ""}
         </p>
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <span className="text-xs font-semibold text-option">{extra}</span>
